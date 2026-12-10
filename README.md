@@ -117,6 +117,18 @@ curl -s -X POST http://localhost:3000/admin/reservas/12/pago -H "x-admin-token: 
 curl -s -X POST http://localhost:3000/admin/reservas/12/estado -H "x-admin-token: TU_TOKEN" -H "Content-Type: application/json" -d '{"estado":"CONFIRMADA"}'
 ```
 
+### Bonos regalo
+
+Cualquier plan de precio fijo se puede regalar. Vivi pide el plan, los nombres de quienes lo reciben, la firma ("De:") y la dedicatoria (va **tal cual** la escribe el cliente), registra el bono con un código `RVB-XXXXXX` y entrega el valor y los datos de pago (se paga completo). El dueño recibe el aviso y responde:
+
+| Comando | Qué hace |
+|---|---|
+| `PAGADO RVB-XXXXXX` | Activa el bono (vigencia: `config.json` → `bonos.vigencia_meses`, 2 por defecto) y le envía al comprador el PDF; al dueño, una copia |
+| `BONO RVB-XXXXXX` | Consulta el registro: válido, vencido, usado o sin pagar |
+| `USADO RVB-XXXXXX` | Lo marca como usado |
+
+Para usarlo, el beneficiario escribe el código; Vivi lo valida (`consultar_bono`), le pregunta la fecha, revisa disponibilidad y avisa al equipo, que confirma. El PDF (A4 horizontal, sin precio) se arma en `src/bono/generar.ts`. Registro: `GET /admin/bonos` y `GET /admin/bonos/RVB-XXXXXX/pdf`.
+
 ### Reglas de agenda (`src/tenants/riovivo/config.json`)
 
 Estos valores son **supuestos iniciales que hay que validar con el spa**; se cambian sin tocar código:

@@ -8,7 +8,7 @@ import type { Tenant } from "../tenants/loader";
 
 // ---------- Sistema visual ----------
 
-const C = {
+export const C = {
   noche: "#243444", // banda del encabezado (fondo del logo)
   tinta: "#1E2A36",
   suave: "#5D6C7A",
@@ -28,13 +28,21 @@ function fuente(paquete: string, archivo: string): string {
   return require.resolve(`@fontsource/${paquete}/files/${archivo}`);
 }
 
-const F = {
+export const F = {
   titulo: () => fuente("cormorant-garamond", "cormorant-garamond-latin-600-normal.woff"),
   cursiva: () => fuente("cormorant-garamond", "cormorant-garamond-latin-500-italic.woff"),
   texto: () => fuente("inter", "inter-latin-400-normal.woff"),
   medio: () => fuente("inter", "inter-latin-500-normal.woff"),
   fuerte: () => fuente("inter", "inter-latin-600-normal.woff"),
 };
+
+export function registrarFuentes(doc: PDFKit.PDFDocument): void {
+  doc.registerFont("titulo", F.titulo());
+  doc.registerFont("cursiva", F.cursiva());
+  doc.registerFont("texto", F.texto());
+  doc.registerFont("medio", F.medio());
+  doc.registerFont("fuerte", F.fuerte());
+}
 
 // ---------- Datos del voucher ----------
 
@@ -62,7 +70,7 @@ export function codigoVoucher(reserva: Pick<Reserva, "id">): string {
   return `RV-${String(reserva.id).padStart(4, "0")}`;
 }
 
-function capitalizar(texto: string): string {
+export function capitalizar(texto: string): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
@@ -70,7 +78,7 @@ function fechaLarga(d: Date, zona: string): string {
   return capitalizar(new Intl.DateTimeFormat("es-CO", { timeZone: zona, dateStyle: "full" }).format(d));
 }
 
-function fechaCorta(d: Date, zona: string): string {
+export function fechaCorta(d: Date, zona: string): string {
   return new Intl.DateTimeFormat("es-CO", { timeZone: zona, day: "numeric", month: "long", year: "numeric" }).format(d);
 }
 
@@ -96,7 +104,7 @@ function hora(d: Date, zona: string): string {
     .replace(/\s+/g, " ");
 }
 
-function itemDelCatalogo(tenant: Tenant, id: string): Record<string, unknown> | undefined {
+export function itemDelCatalogo(tenant: Tenant, id: string): Record<string, unknown> | undefined {
   const c = tenant.catalogo;
   const todos = [...c.experiencias_por_persona, ...c.experiencias_dos_personas, ...c.hospedaje] as Record<string, unknown>[];
   return todos.find((i) => i.id === id);
@@ -108,7 +116,7 @@ function lista(valor: unknown): string[] {
   return [];
 }
 
-function incluyeDe(item: Record<string, unknown> | undefined): string[] {
+export function incluyeDe(item: Record<string, unknown> | undefined): string[] {
   const texto = typeof item?.incluye === "string" ? item.incluye : "";
   return texto
     .split(",")
@@ -117,16 +125,16 @@ function incluyeDe(item: Record<string, unknown> | undefined): string[] {
     .map(capitalizar);
 }
 
-function datosNegocio(tenant: Tenant): Record<string, unknown> {
+export function datosNegocio(tenant: Tenant): Record<string, unknown> {
   const c = tenant.catalogo as Record<string, unknown>;
   return ((c.negocio ?? c.spa ?? {}) as Record<string, unknown>) || {};
 }
 
-function texto(valor: unknown): string | undefined {
+export function texto(valor: unknown): string | undefined {
   return typeof valor === "string" && valor.trim() ? valor.trim() : undefined;
 }
 
-function telefonoLegible(t: string): string {
+export function telefonoLegible(t: string): string {
   const d = t.replace(/\D/g, "");
   return d.length === 10 ? `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}` : t;
 }
@@ -135,7 +143,7 @@ function telefonoLegible(t: string): string {
 
 type Doc = PDFKit.PDFDocument;
 
-function etiqueta(doc: Doc, contenido: string, x: number, y: number, color = C.agua): void {
+export function etiqueta(doc: Doc, contenido: string, x: number, y: number, color = C.agua): void {
   doc.font("fuerte").fontSize(7).fillColor(color).text(contenido.toUpperCase(), x, y, { characterSpacing: 1.4, lineBreak: false });
 }
 
@@ -196,11 +204,7 @@ export async function generarVoucherPdf(tenant: Tenant, reserva: Reserva, emitid
       Subject: `Reserva de ${reserva.experienciaNombre}`,
     },
   });
-  doc.registerFont("titulo", F.titulo());
-  doc.registerFont("cursiva", F.cursiva());
-  doc.registerFont("texto", F.texto());
-  doc.registerFont("medio", F.medio());
-  doc.registerFont("fuerte", F.fuerte());
+  registrarFuentes(doc);
 
   const partes: Buffer[] = [];
   doc.on("data", (b: Buffer) => partes.push(b));

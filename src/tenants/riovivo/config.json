@@ -42,5 +42,8 @@
   },
   "recordatorios": {
     "horas_antes": 24
+  },
+  "bonos": {
+    "vigencia_meses": 2
   }
 }

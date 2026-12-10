@@ -26,6 +26,7 @@ model Tenant {
   reservas       Reserva[]
   recordatorios  Recordatorio[]
   notificaciones Notificacion[]
+  bonos          Bono[]
 }
 
 model Conversacion {
@@ -126,4 +127,32 @@ model Notificacion {
   creadoEn        DateTime @default(now())
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
+}
+
+// Bono regalo: se paga completo, se entrega en PDF y el equipo lo marca como usado.
+model Bono {
+  id                Int       @id @default(autoincrement())
+  tenantId          String
+  codigo            String    @unique // p. ej. RVB-7K3Q9M
+  conversacionId    Int?
+  telefonoComprador String
+  compradorNombre   String
+  experienciaId     String
+  experienciaNombre String
+  personas          Int
+  beneficiarios     String // JSON: ["Fabián", "Paola"]
+  de                String // firma: "Familia Villa Palacios"
+  mensaje           String // dedicatoria escrita por quien regala
+  precio            Int
+  estado            String    @default("PENDIENTE_PAGO") // PENDIENTE_PAGO | PAGADO | USADO | ANULADO
+  pagadoEn          DateTime?
+  venceEn           DateTime?
+  enviadoEn         DateTime?
+  usadoEn           DateTime?
+  creadoEn          DateTime  @default(now())
+  actualizadoEn     DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, estado])
 }

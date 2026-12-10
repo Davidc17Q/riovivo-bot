@@ -86,6 +86,14 @@ const configSchema = z.object({
     datos_pago: z.string().default(""),
   }),
   recordatorios: z.object({ horas_antes: z.number().positive().default(24) }),
+  bonos: z
+    .object({
+      vigencia_meses: z.number().int().positive().default(2),
+      // Instrucciones de pago del bono (se pagan completos, se entregan de una vez).
+      // Vacío = se usan las de reservas.datos_pago.
+      datos_pago: z.string().default(""),
+    })
+    .default({ vigencia_meses: 2, datos_pago: "" }),
 });
 
 export type ItemCatalogo = z.infer<typeof itemSchema>;

@@ -6,6 +6,8 @@ import { prisma } from "../db/prisma";
 import { cambiarEstadoReserva } from "../services/reservas";
 import { textoLocal } from "../services/tiempo";
 import { obtenerTenant } from "../tenants/loader";
+import { describirBono, normalizarCodigo } from "../bono/servicio";
+import { generarBonoPdf } from "../bono/generar";
 import { registrarPagoYEnviarVoucher } from "../voucher/enviar";
 import { codigoVoucher, generarVoucherPdf } from "../voucher/generar";
 
@@ -102,5 +104,34 @@ export function registrarAdmin(app: FastifyInstance): void {
     if (!tenant) return reply.code(404).send({ error: "Tenant no existe" });
     const { pdf: _pdf, ...resultado } = await registrarPagoYEnviarVoucher(tenant, params.data.id, cuerpo.data.monto);
     return reply.code(resultado.ok ? 200 : 409).send(resultado);
+  });
+
+  // Registro de bonos regalo.
+  app.get("/admin/bonos", { preHandler: guard }, async (req, reply) => {
+    const q = z.object({ tenant: z.string().default("riovivo"), estado: z.string().optional() }).safeParse(req.query);
+    if (!q.success) return reply.code(400).send({ error: z.prettifyError(q.error) });
+    const tenant = obtenerTenant(q.data.tenant);
+    if (!tenant) return reply.code(404).send({ error: "Tenant no existe" });
+    const bonos = await prisma.bono.findMany({
+      where: { tenantId: tenant.id, ...(q.data.estado ? { estado: q.data.estado.toUpperCase() } : {}) },
+      orderBy: { creadoEn: "desc" },
+      take: 200,
+    });
+    return bonos.map((b) => ({ ...describirBono(tenant, b), comprador: b.compradorNombre, telefono: b.telefonoComprador, precio: b.precio }));
+  });
+
+  app.get("/admin/bonos/:codigo/pdf", { preHandler: guard }, async (req, reply) => {
+    const params = z.object({ codigo: z.string() }).safeParse(req.params);
+    const q = z.object({ tenant: z.string().default("riovivo") }).safeParse(req.query);
+    if (!params.success || !q.success) return reply.code(400).send({ error: "Parámetros inválidos" });
+    const tenant = obtenerTenant(q.data.tenant);
+    const codigo = normalizarCodigo(params.data.codigo);
+    if (!tenant || !codigo) return reply.code(404).send({ error: "No existe" });
+    const bono = await prisma.bono.findFirst({ where: { tenantId: tenant.id, codigo } });
+    if (!bono) return reply.code(404).send({ error: "Bono no existe" });
+    return reply
+      .type("application/pdf")
+      .header("Content-Disposition", `inline; filename="Bono-regalo-${codigo}.pdf"`)
+      .send(await generarBonoPdf(tenant, bono));
   });
 }

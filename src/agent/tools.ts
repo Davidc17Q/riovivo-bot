@@ -1,7 +1,9 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import { consultarBono } from "../tools/consultarBono";
 import { consultarCatalogo } from "../tools/consultarCatalogo";
 import { consultarDatosPago } from "../tools/consultarDatosPago";
 import { consultarDisponibilidad } from "../tools/consultarDisponibilidad";
+import { crearBonoRegalo } from "../tools/crearBonoRegalo";
 import { crearSolicitudReserva } from "../tools/crearSolicitudReserva";
 import type { Herramienta } from "../tools/definicion";
 import { guardarDatosCliente } from "../tools/guardarDatosCliente";
@@ -17,6 +19,8 @@ const HERRAMIENTAS: Herramienta[] = [
   programarRecordatorio,
   guardarDatosCliente,
   consultarDatosPago,
+  crearBonoRegalo,
+  consultarBono,
 ];
 
 export const definicionesTools: Anthropic.Tool[] = HERRAMIENTAS.map((h) => h.definicion);

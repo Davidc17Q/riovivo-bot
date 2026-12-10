@@ -13,6 +13,7 @@ import {
 import { cambiarEstadoReserva } from "./reservas";
 import { type AudioEntrante, transcribirNotaDeVoz } from "./transcripcion";
 import { registrarPagoYEnviarVoucher } from "../voucher/enviar";
+import { estadoBonoParaDueno, marcarBonoUsado, normalizarCodigo, registrarPagoBono } from "../bono/servicio";
 import { enviarDocumento } from "../whatsapp/cliente";
 import { normalizarTelefono } from "./texto";
 
@@ -61,13 +62,23 @@ function enCola<T>(clave: string, tarea: () => Promise<T>): Promise<T> {
   return actual;
 }
 
-type ComandoDueno = { tipo: "estado"; estado: string; id: number } | { tipo: "pagado"; id: number; monto?: number };
+type ComandoDueno =
+  | { tipo: "estado"; estado: string; id: number }
+  | { tipo: "pagado"; id: number; monto?: number }
+  | { tipo: "bono"; accion: "pagado" | "consultar" | "usado"; codigo: string };
 
 /**
  * El dueño gestiona solicitudes respondiendo "CONFIRMAR 12", "RECHAZAR 12", "CANCELAR 12"
  * o "PAGADO 12" / "PAGADO 12 150000" (registra el abono y envía el voucher).
  */
 function comandoDelDueno(texto: string): ComandoDueno | null {
+  // Bonos regalo: "PAGADO RVB-XXXXXX", "BONO RVB-XXXXXX", "USADO RVB-XXXXXX"
+  const bono = /^\s*(pagad[oa]|bono|usad[oa]|redimid[oa])\s+(rvb[\s-]*[2-9a-z]{6})\s*$/i.exec(texto);
+  if (bono?.[1] && bono[2]) {
+    const codigo = normalizarCodigo(bono[2]);
+    const verbo = bono[1].toLowerCase();
+    if (codigo) return { tipo: "bono", accion: verbo.startsWith("pagad") ? "pagado" : verbo === "bono" ? "consultar" : "usado", codigo };
+  }
   const pago = /^\s*pagad[oa]\s+#?(\d+)(?:\s+\$?\s*([\d.,]+))?\s*$/i.exec(texto);
   if (pago?.[1]) {
     const monto = pago[2] ? Number(pago[2].replace(/[.,]/g, "")) : undefined;
@@ -115,6 +126,20 @@ async function procesar(m: MensajeEntrante): Promise<ResultadoEntrada> {
 
     // Comandos del dueño: no pasan por el modelo.
     const comando = telefono === tenant.credenciales().owner ? comandoDelDueno(textoEntrante) : null;
+    if (comando?.tipo === "bono") {
+      if (comando.accion === "pagado") {
+        const r = await registrarPagoBono(tenant, comando.codigo);
+        await guardarRespuesta(conversacion.id, r.mensaje);
+        if (r.pdf && r.archivo && m.enviarPorWhatsapp) await enviarDocumento(tenant, telefono, r.pdf, r.archivo, r.mensaje);
+        else await responder(r.mensaje);
+        return { respuesta: r.mensaje, herramientas: [] };
+      }
+      const mensaje =
+        comando.accion === "consultar" ? await estadoBonoParaDueno(tenant, comando.codigo) : await marcarBonoUsado(tenant, comando.codigo);
+      await guardarRespuesta(conversacion.id, mensaje);
+      await responder(mensaje);
+      return { respuesta: mensaje, herramientas: [] };
+    }
     if (comando?.tipo === "pagado") {
       const resultado = await registrarPagoYEnviarVoucher(tenant, comando.id, comando.monto);
       await guardarRespuesta(conversacion.id, resultado.mensaje);
