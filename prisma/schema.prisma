@@ -79,6 +79,10 @@ model Reserva {
   totalEstimado     Int?
   depositoEstimado  Int?
   notas             String?
+  asistentes        String? // JSON: [{ "nombre": "...", "documento": "..." }]
+  montoPagado       Int? // abono total registrado por el equipo (comando PAGADO)
+  pagadoEn          DateTime?
+  voucherEnviadoEn  DateTime?
   estado            String    @default("PENDIENTE") // PENDIENTE | CONFIRMADA | RECHAZADA | CANCELADA
   creadoEn          DateTime  @default(now())
   actualizadoEn     DateTime  @updatedAt

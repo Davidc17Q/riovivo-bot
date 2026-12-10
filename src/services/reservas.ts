@@ -13,6 +13,8 @@ export interface DatosSolicitud extends SolicitudAgenda {
   telefono: string;
   notas?: string | null;
   conversacionId?: number;
+  /** Nombre y documento de cada persona; salen en el voucher. */
+  asistentes?: { nombre: string; documento: string }[];
 }
 
 export type ResultadoSolicitud =
@@ -50,6 +52,7 @@ export async function crearSolicitudReserva(tenant: Tenant, datos: DatosSolicitu
         totalEstimado: ev.cotizacion.total,
         depositoEstimado: ev.cotizacion.deposito,
         notas: datos.notas ?? null,
+        asistentes: datos.asistentes?.length ? JSON.stringify(datos.asistentes) : null,
         estado: "PENDIENTE",
       },
     });
@@ -84,11 +87,13 @@ export async function crearSolicitudReserva(tenant: Tenant, datos: DatosSolicitu
     `Experiencia: ${reserva.experienciaNombre}`,
     `Fecha: ${cuando}`,
     `Personas: ${reserva.personas}`,
+    ...(datos.asistentes?.length ? datos.asistentes.map((a) => `   · ${a.nombre} (${a.documento})`) : []),
     habitacion ? `Habitación: ${habitacion}` : null,
     `Total estimado: ${formatoPesos(ev.cotizacion.total)} · Depósito: ${formatoPesos(ev.cotizacion.deposito)}`,
     reserva.notas ? `Notas: ${reserva.notas}` : null,
     "",
-    `Cuando recibas el depósito responde *CONFIRMAR ${reserva.id}*. Para descartarla: *RECHAZAR ${reserva.id}*.`,
+    `Si hay cupo responde *CONFIRMAR ${reserva.id}*: al cliente le llegan los datos para el depósito. Para descartarla: *RECHAZAR ${reserva.id}*.`,
+    `Cuando veas el depósito en tu cuenta responde *PAGADO ${reserva.id}* y le envío su voucher.`,
   ]
     .filter((linea) => linea !== null)
     .join("\n");
@@ -110,7 +115,7 @@ export async function crearSolicitudReserva(tenant: Tenant, datos: DatosSolicitu
       equipo_notificado: aviso.enviada,
       ...evaluacionParaModelo(tenant, ev, datos),
       importante:
-        "La solicitud quedó PENDIENTE, NO confirmada. El equipo contactará al cliente con las instrucciones del depósito y confirmará la reserva al recibirlo.",
+        "La solicitud quedó PENDIENTE, NO confirmada. Cuando el equipo la confirme, al cliente le llegan los datos para el depósito; cuando el equipo verifique el pago, le llega su voucher de reserva en PDF.",
     },
   };
 }
@@ -146,7 +151,7 @@ export async function cambiarEstadoReserva(tenant: Tenant, reservaId: number, nu
   if (nuevo === "CONFIRMADA") {
     const datosPago = tenant.config.reservas.datos_pago?.trim();
     const bloquePago = datosPago
-      ? `\n\nPara asegurar tu cupo, el anticipo es *${formatoPesos(reserva.depositoEstimado ?? 0)}* (50%).\n${datosPago}\nCuando hagas la transferencia, mándanos el comprobante por aquí y lo registramos. 🙏`
+      ? `\n\nPara asegurar tu cupo, el anticipo es *${formatoPesos(reserva.depositoEstimado ?? 0)}* (50%).\n${datosPago}\nCuando hagas la transferencia, mándanos el comprobante por aquí: en cuanto lo verifiquemos te enviamos tu voucher de reserva. 🙏`
       : "";
     textoCliente = `✅ ¡Listo, ${reserva.nombre}! Tu reserva de *${reserva.experienciaNombre}* en ${tenant.config.nombre} quedó *confirmada* para el ${textoHumano(cita, zona)}.${bloquePago} ¡Te esperamos!`;
 
@@ -188,7 +193,7 @@ export async function cambiarEstadoReserva(tenant: Tenant, reservaId: number, nu
  * Deja en el historial del cliente un mensaje que le mandó el sistema (no el modelo),
  * para que el asistente sepa qué se le dijo: confirmación, datos de pago, rechazo.
  */
-async function guardarEnHistorialDelCliente(tenant: Tenant, telefono: string, texto: string): Promise<void> {
+export async function guardarEnHistorialDelCliente(tenant: Tenant, telefono: string, texto: string): Promise<void> {
   try {
     const conversacion = await prisma.conversacion.findUnique({
       where: { tenantId_telefono: { tenantId: tenant.id, telefono } },

@@ -12,6 +12,8 @@ import {
 } from "./memoria";
 import { cambiarEstadoReserva } from "./reservas";
 import { type AudioEntrante, transcribirNotaDeVoz } from "./transcripcion";
+import { registrarPagoYEnviarVoucher } from "../voucher/enviar";
+import { enviarDocumento } from "../whatsapp/cliente";
 import { normalizarTelefono } from "./texto";
 
 export const MENSAJE_FALLBACK = "¡Hola! Dame un momentico y ya te ayudo 🙏";
@@ -59,13 +61,23 @@ function enCola<T>(clave: string, tarea: () => Promise<T>): Promise<T> {
   return actual;
 }
 
-/** El dueño gestiona solicitudes respondiendo "CONFIRMAR 12", "RECHAZAR 12" o "CANCELAR 12". */
-function comandoDelDueno(texto: string): { estado: string; id: number } | null {
+type ComandoDueno = { tipo: "estado"; estado: string; id: number } | { tipo: "pagado"; id: number; monto?: number };
+
+/**
+ * El dueño gestiona solicitudes respondiendo "CONFIRMAR 12", "RECHAZAR 12", "CANCELAR 12"
+ * o "PAGADO 12" / "PAGADO 12 150000" (registra el abono y envía el voucher).
+ */
+function comandoDelDueno(texto: string): ComandoDueno | null {
+  const pago = /^\s*pagad[oa]\s+#?(\d+)(?:\s+\$?\s*([\d.,]+))?\s*$/i.exec(texto);
+  if (pago?.[1]) {
+    const monto = pago[2] ? Number(pago[2].replace(/[.,]/g, "")) : undefined;
+    return { tipo: "pagado", id: Number(pago[1]), monto: monto && monto > 0 ? monto : undefined };
+  }
   const m = /^\s*(confirmar|rechazar|cancelar)\s+#?(\d+)\s*$/i.exec(texto);
   if (!m || !m[1] || !m[2]) return null;
   const estados: Record<string, string> = { confirmar: "CONFIRMADA", rechazar: "RECHAZADA", cancelar: "CANCELADA" };
   const estado = estados[m[1].toLowerCase()];
-  return estado ? { estado, id: Number(m[2]) } : null;
+  return estado ? { tipo: "estado", estado, id: Number(m[2]) } : null;
 }
 
 function describirError(error: unknown): Record<string, unknown> {
@@ -103,6 +115,16 @@ async function procesar(m: MensajeEntrante): Promise<ResultadoEntrada> {
 
     // Comandos del dueño: no pasan por el modelo.
     const comando = telefono === tenant.credenciales().owner ? comandoDelDueno(textoEntrante) : null;
+    if (comando?.tipo === "pagado") {
+      const resultado = await registrarPagoYEnviarVoucher(tenant, comando.id, comando.monto);
+      await guardarRespuesta(conversacion.id, resultado.mensaje);
+      if (resultado.pdf && resultado.archivo && m.enviarPorWhatsapp) {
+        await enviarDocumento(tenant, telefono, resultado.pdf, resultado.archivo, resultado.mensaje);
+      } else {
+        await responder(resultado.mensaje);
+      }
+      return { respuesta: resultado.mensaje, herramientas: [] };
+    }
     if (comando) {
       const resultado = await cambiarEstadoReserva(tenant, comando.id, comando.estado);
       await guardarRespuesta(conversacion.id, resultado.mensaje);

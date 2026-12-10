@@ -6,6 +6,8 @@ import { prisma } from "../db/prisma";
 import { cambiarEstadoReserva } from "../services/reservas";
 import { textoLocal } from "../services/tiempo";
 import { obtenerTenant } from "../tenants/loader";
+import { registrarPagoYEnviarVoucher } from "../voucher/enviar";
+import { codigoVoucher, generarVoucherPdf } from "../voucher/generar";
 
 function autorizado(req: FastifyRequest): boolean {
   const recibido = req.headers["x-admin-token"];
@@ -54,6 +56,9 @@ export function registrarAdmin(app: FastifyInstance): void {
       total_estimado: r.totalEstimado,
       deposito_estimado: r.depositoEstimado,
       notas: r.notas,
+      asistentes: r.asistentes ? (JSON.parse(r.asistentes) as unknown) : null,
+      monto_pagado: r.montoPagado,
+      voucher_enviado: r.voucherEnviadoEn ? textoLocal(r.voucherEnviadoEn, zona) : null,
     }));
   });
 
@@ -67,6 +72,35 @@ export function registrarAdmin(app: FastifyInstance): void {
     if (!tenant) return reply.code(404).send({ error: "Tenant no existe" });
 
     const resultado = await cambiarEstadoReserva(tenant, params.data.id, cuerpo.data.estado);
+    return reply.code(resultado.ok ? 200 : 409).send(resultado);
+  });
+
+  // Descarga del voucher (para revisarlo o reenviarlo a mano).
+  app.get("/admin/reservas/:id/voucher", { preHandler: guard }, async (req, reply) => {
+    const params = z.object({ id: z.coerce.number().int().positive() }).safeParse(req.params);
+    const q = z.object({ tenant: z.string().default("riovivo") }).safeParse(req.query);
+    if (!params.success || !q.success) return reply.code(400).send({ error: "Parámetros inválidos" });
+    const tenant = obtenerTenant(q.data.tenant);
+    if (!tenant) return reply.code(404).send({ error: "Tenant no existe" });
+    const reserva = await prisma.reserva.findFirst({ where: { id: params.data.id, tenantId: tenant.id } });
+    if (!reserva) return reply.code(404).send({ error: "Reserva no existe" });
+    const pdf = await generarVoucherPdf(tenant, reserva);
+    return reply
+      .type("application/pdf")
+      .header("Content-Disposition", `inline; filename="Voucher-${codigoVoucher(reserva)}.pdf"`)
+      .send(pdf);
+  });
+
+  // Registrar el pago por HTTP (equivale al comando PAGADO por WhatsApp).
+  app.post("/admin/reservas/:id/pago", { preHandler: guard }, async (req, reply) => {
+    const params = z.object({ id: z.coerce.number().int().positive() }).safeParse(req.params);
+    const cuerpo = z
+      .object({ tenant: z.string().default("riovivo"), monto: z.number().int().positive().optional() })
+      .safeParse(req.body ?? {});
+    if (!params.success || !cuerpo.success) return reply.code(400).send({ error: "Parámetros inválidos" });
+    const tenant = obtenerTenant(cuerpo.data.tenant);
+    if (!tenant) return reply.code(404).send({ error: "Tenant no existe" });
+    const { pdf: _pdf, ...resultado } = await registrarPagoYEnviarVoucher(tenant, params.data.id, cuerpo.data.monto);
     return reply.code(resultado.ok ? 200 : 409).send(resultado);
   });
 }

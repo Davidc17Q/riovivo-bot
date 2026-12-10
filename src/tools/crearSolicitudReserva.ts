@@ -6,7 +6,7 @@ import { definirHerramienta } from "./definicion";
 export const crearSolicitudReserva = definirHerramienta({
   nombre: "crear_solicitud_reserva",
   descripcion:
-    "Registra una solicitud de reserva en estado PENDIENTE y avisa al equipo humano, que es quien la confirma cuando recibe el depósito. Nunca confirma la reserva. Úsala solo cuando el cliente ya dijo que quiere reservar y tienes nombre, experiencia, fecha, número de personas y (para pasadías) hora de llegada. Vuelve a validar la disponibilidad: si ya no hay cupo devuelve alternativas en lugar de crearla.",
+    "Registra una solicitud de reserva en estado PENDIENTE y avisa al equipo humano, que es quien la confirma cuando recibe el depósito. Nunca confirma la reserva. Úsala solo cuando el cliente ya dijo que quiere reservar y tienes experiencia, fecha, número de personas, (para pasadías) hora de llegada y el nombre completo y documento de CADA persona. Vuelve a validar la disponibilidad: si ya no hay cupo devuelve alternativas en lugar de crearla.",
   esquema: z.object({
     nombre: z.string().min(2).max(120).describe("Nombre completo del cliente."),
     telefono: z
@@ -19,6 +19,16 @@ export const crearSolicitudReserva = definirHerramienta({
       .describe("Pasadías: 'YYYY-MM-DDTHH:mm' con la hora de llegada elegida. Hospedaje: fecha de llegada 'YYYY-MM-DD'."),
     fecha_fin: z.string().optional().describe("Solo hospedaje: fecha de salida 'YYYY-MM-DD'."),
     personas: z.number().int().min(1).max(50),
+    asistentes: z
+      .array(
+        z.object({
+          nombre: z.string().min(3).max(120).describe("Nombre completo."),
+          documento: z.string().min(4).max(30).describe("Tipo y número tal como lo dio el cliente, p. ej. 'CC 70563642', 'CE 1234567', 'Pasaporte AB123456'."),
+        }),
+      )
+      .min(1)
+      .max(50)
+      .describe("Una entrada por cada persona del plan (incluido el titular), con nombre completo y documento. Salen en el voucher."),
     notas: z
       .string()
       .max(500)
@@ -26,6 +36,13 @@ export const crearSolicitudReserva = definirHerramienta({
       .describe("Detalles útiles para el equipo: celebración, peticiones especiales, teléfono alterno, etc."),
   }),
   async ejecutar(ctx, entrada) {
+    if (entrada.asistentes.length !== entrada.personas) {
+      return {
+        creada: false,
+        motivo: "faltan_datos_de_asistentes",
+        detalle: `Son ${entrada.personas} persona(s) y llegaron ${entrada.asistentes.length} asistente(s). Pide el nombre completo y documento de cada persona antes de crear la solicitud.`,
+      };
+    }
     // La reserva siempre queda ligada al número del chat; un teléfono alterno va en las notas.
     const alterno = entrada.telefono?.replace(/\D/g, "");
     const notas =
@@ -42,6 +59,7 @@ export const crearSolicitudReserva = definirHerramienta({
       personas: entrada.personas,
       notas,
       conversacionId: ctx.conversacionId,
+      asistentes: entrada.asistentes.map((a) => ({ nombre: a.nombre.trim(), documento: a.documento.trim() })),
     });
 
     if (!resultado.ok) return resultado.respuesta;

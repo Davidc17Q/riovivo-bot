@@ -47,6 +47,46 @@ export async function enviarTexto(tenant: Tenant, para: string, texto: string): 
   return ultimo;
 }
 
+/** Sube un archivo a WhatsApp y lo envía como documento (solo dentro de la ventana de 24 h). */
+export async function enviarDocumento(
+  tenant: Tenant,
+  para: string,
+  archivo: Buffer,
+  nombreArchivo: string,
+  leyenda: string,
+  mime = "application/pdf",
+): Promise<ResultadoEnvio> {
+  const { token, phoneNumberId } = tenant.credenciales();
+  if (!token || !phoneNumberId) {
+    logger.info({ tenant: tenant.id, para: ocultarTelefono(para), archivo: nombreArchivo }, "WhatsApp sin credenciales: documento simulado");
+    return { ok: true, simulado: true };
+  }
+
+  try {
+    const form = new FormData();
+    form.append("messaging_product", "whatsapp");
+    form.append("type", mime);
+    form.append("file", new Blob([new Uint8Array(archivo)], { type: mime }), nombreArchivo);
+    const subida = await fetch(`https://graph.facebook.com/${env.GRAPH_API_VERSION}/${phoneNumberId}/media`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!subida.ok) {
+      const detalle = (await subida.text()).slice(0, 500);
+      logger.error({ tenant: tenant.id, estado: subida.status, detalle }, "Graph API rechazó la subida del documento");
+      return { ok: false, error: `Graph API ${subida.status} al subir: ${detalle}` };
+    }
+    const { id } = (await subida.json()) as { id?: string };
+    if (!id) return { ok: false, error: "Graph API no devolvió el id del documento" };
+    return postMensaje(tenant, { type: "document", document: { id, filename: nombreArchivo, caption: leyenda.slice(0, 1024) } }, para);
+  } catch (error) {
+    logger.error({ err: error, tenant: tenant.id }, "Fallo de red al subir el documento");
+    return { ok: false, error: error instanceof Error ? error.message : "error de red" };
+  }
+}
+
 /**
  * Envía una plantilla aprobada por Meta (obligatoria fuera de la ventana de 24 h).
  * TODO(plantillas): crear y aprobar las plantillas en WhatsApp Manager y poner su

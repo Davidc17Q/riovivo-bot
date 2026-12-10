@@ -98,12 +98,19 @@ Los argumentos de cada herramienta se validan con zod antes de ejecutarse. El te
 2. El cliente acepta → se crea la solicitud `PENDIENTE` (el cupo queda apartado para no ofrecerlo dos veces).
 3. Al dueño le llega un WhatsApp con el resumen y el número de solicitud.
 4. Cuando recibe el depósito, el dueño responde al bot **`CONFIRMAR 12`** (o `RECHAZAR 12` / `CANCELAR 12`).
-5. Al confirmar, el cliente recibe el aviso y se programa el recordatorio (24 h antes por defecto).
+5. Al confirmar, el cliente recibe el aviso con los datos para el depósito y se programa el recordatorio (24 h antes por defecto).
+6. Cuando el depósito llega a la cuenta, el dueño responde **`PAGADO 12`** (o `PAGADO 12 150000` si abonó otro valor). El bot genera el **voucher en PDF** (plan, fechas, huéspedes con documento, abono y saldo, lo que incluye y los términos) y se lo envía al cliente por WhatsApp; al dueño le llega una copia. Si el cliente lleva más de 24 h sin escribir, WhatsApp no deja enviarlo: el dueño recibe el PDF para reenviarlo.
+
+El voucher se arma con `src/voucher/generar.ts` a partir de la reserva y de los archivos del tenant: `catalogo.json` (lo que incluye cada plan, `politicas.importante`, `politicas.cancelaciones`, `politicas.no_incluye`, NIT y contactos en `spa`) y `logo.png` (fondo transparente, se pone sobre la banda oscura). También se descarga en `GET /admin/reservas/12/voucher`.
 
 También se puede gestionar por HTTP si defines `ADMIN_TOKEN`:
 
 ```bash
 curl -s http://localhost:3000/admin/reservas?estado=PENDIENTE -H "x-admin-token: TU_TOKEN"
+```
+
+```bash
+curl -s -X POST http://localhost:3000/admin/reservas/12/pago -H "x-admin-token: TU_TOKEN" -H "Content-Type: application/json" -d '{"monto":150000}'
 ```
 
 ```bash

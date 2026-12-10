@@ -3,6 +3,9 @@
   "spa": {
     "nombre": "Río Vivo Spa",
     "ubicacion": "Santafé de Antioquia, Colombia",
+    "nit": "43616337-8",
+    "web": "riovivospa.co",
+    "email": "inforiovivospa@gmail.com",
     "zona_horaria": "America/Bogota",
     "horario_atencion": "10:00-17:00",
     "whatsapp": "3113470053",
@@ -34,8 +37,21 @@
   ],
   "politicas": {
     "deposito": "Depósito del 50% para confirmar y asegurar la reserva",
-    "ajustes": "Ajustes de fecha o experiencia con mínimo 48 horas de anticipación, sujeto a disponibilidad",
-    "reembolso": "Los pagos realizados no son reembolsables",
+    "reembolso": "No hay devolución de dinero",
+    "cancelaciones": [
+      "Las cancelaciones deben realizarse con un mínimo de 24 horas de antelación y su depósito será guardado para ser utilizado en un máximo de 3 meses.",
+      "Si cancela el mismo día de la reserva pierde el 100% del valor abonado.",
+      "Su inasistencia sin previo aviso acarrea pérdida del 100% de su depósito."
+    ],
+    "no_incluye": ["Gastos, consumos y servicios no especificados en el plan."],
+    "importante": [
+      "No hay devolución de dinero.",
+      "La reserva solo es válida para la fecha anotada.",
+      "Todos los servicios por fuera del plan tienen cobro adicional.",
+      "Llevar traje de baño para el uso de la piscina.",
+      "Se debe llevar o adquirir un kit desechable para las terapias ($20.000 cada uno en el spa). El kit consta de panty top para la dama y bóxer para el caballero.",
+      "El uso del sauna y/o turco debe realizarse en los horarios establecidos por Río Vivo Spa; se recomienda usarlos en periodos de no más de 15 minutos y con un aforo máximo de cuatro personas."
+    ],
     "pasos_reserva": "1) Consultar disponibilidad por WhatsApp. 2) Indicar fechas, número de personas y experiencia. 3) Recibir tarifas. 4) Depósito del 50% para confirmar.",
     "domicilio_dia": 15000,
     "domicilio_noche": 20000,
