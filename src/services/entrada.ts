@@ -125,7 +125,9 @@ async function procesar(m: MensajeEntrante): Promise<ResultadoEntrada> {
     if (!nuevo) return { respuesta: null, herramientas: [], duplicado: true };
 
     // Comandos del dueño: no pasan por el modelo.
-    const comando = telefono === tenant.credenciales().owner ? comandoDelDueno(textoEntrante) : null;
+    // Dueño y equipo: comandos y modo interno. Nadie más llega a esto.
+    const miembro = tenant.miembroEquipo(telefono);
+    const comando = miembro ? comandoDelDueno(textoEntrante) : null;
     if (comando?.tipo === "bono") {
       if (comando.accion === "pagado") {
         const r = await registrarPagoBono(tenant, comando.codigo);
@@ -158,7 +160,13 @@ async function procesar(m: MensajeEntrante): Promise<ResultadoEntrada> {
     }
 
     const historial = await construirHistorial(conversacion.id);
-    const { texto, herramientas } = await ejecutarAgente({ tenant, conversacion, historial, log });
+    const { texto, herramientas } = await ejecutarAgente({
+      tenant,
+      conversacion,
+      historial,
+      log,
+      ...(miembro ? { modo: "equipo" as const, miembro: miembro.nombre } : {}),
+    });
 
     await guardarRespuesta(conversacion.id, texto);
     await responder(texto);

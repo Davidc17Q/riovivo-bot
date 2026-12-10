@@ -86,6 +86,16 @@ const configSchema = z.object({
     datos_pago: z.string().default(""),
   }),
   recordatorios: z.object({ horas_antes: z.number().positive().default(24) }),
+  // Personas del equipo (además del dueño): hablan con Vivi en modo interno y
+  // pueden usar los comandos CONFIRMAR / PAGADO / USADO. El número va en una
+  // variable de entorno (telefono_env) o directo (telefono).
+  equipo: z
+    .object({
+      miembros: z
+        .array(z.object({ nombre: z.string().min(1), telefono: z.string().optional(), telefono_env: z.string().optional() }))
+        .default([]),
+    })
+    .default({ miembros: [] }),
   bonos: z
     .object({
       vigencia_meses: z.number().int().positive().default(2),
@@ -125,7 +135,11 @@ export interface Tenant {
   catalogo: Catalogo;
   menu: Menu;
   prompt: string;
+  /** Prompt del modo equipo (prompt-equipo.md); vacío si el tenant no lo tiene. */
+  promptEquipo: string;
   credenciales(): CredencialesWhatsapp;
+  /** Si el teléfono es del dueño o de alguien del equipo, devuelve cómo llamarlo. */
+  miembroEquipo(telefono: string): { nombre: string } | null;
 }
 
 // ---------- Carga ----------
@@ -145,6 +159,8 @@ function cargarTenant(id: string): Tenant {
   const rutaMenu = path.join(dir, "menu.json");
   const menu = menuSchema.parse(fs.existsSync(rutaMenu) ? leerJson(rutaMenu) : { categorias: [] });
   const prompt = fs.readFileSync(path.join(dir, "prompt.md"), "utf8").trim();
+  const rutaPromptEquipo = path.join(dir, "prompt-equipo.md");
+  const promptEquipo = fs.existsSync(rutaPromptEquipo) ? fs.readFileSync(rutaPromptEquipo, "utf8").trim() : "";
 
   return {
     id,
@@ -152,6 +168,17 @@ function cargarTenant(id: string): Tenant {
     catalogo,
     menu,
     prompt,
+    promptEquipo,
+    miembroEquipo(telefono) {
+      const tel = normalizarTelefono(telefono, config.codigo_pais);
+      const owner = this.credenciales().owner;
+      if (owner && tel === owner) return { nombre: "Administración" };
+      for (const m of config.equipo.miembros) {
+        const numero = m.telefono ?? leerEnv(m.telefono_env);
+        if (numero && normalizarTelefono(numero, config.codigo_pais) === tel) return { nombre: m.nombre };
+      }
+      return null;
+    },
     credenciales() {
       const owner = leerEnv(config.whatsapp.owner_env) ?? config.whatsapp.owner_por_defecto ?? undefined;
       return {

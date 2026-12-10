@@ -43,6 +43,11 @@
   "recordatorios": {
     "horas_antes": 24
   },
+  "equipo": {
+    "miembros": [
+      { "nombre": "Recepción", "telefono_env": "RECEPCION_WHATSAPP" }
+    ]
+  },
   "bonos": {
     "vigencia_meses": 2
   }

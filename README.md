@@ -117,6 +117,14 @@ curl -s -X POST http://localhost:3000/admin/reservas/12/pago -H "x-admin-token: 
 curl -s -X POST http://localhost:3000/admin/reservas/12/estado -H "x-admin-token: TU_TOKEN" -H "Content-Type: application/json" -d '{"estado":"CONFIRMADA"}'
 ```
 
+### Modo equipo (dueño y recepción)
+
+Los números del equipo no hablan con la Vivi de ventas: hablan con una **asistente interna** (`prompt-equipo.md`) que consulta la agenda, busca reservas, lista pendientes y revisa bonos. Las acciones siguen siendo comandos (`CONFIRMAR`, `PAGADO`, `USADO`…), y cualquier miembro del equipo puede usarlos.
+
+- El dueño (`OWNER_WHATSAPP`) siempre es del equipo.
+- Más personas: `config.json` → `equipo.miembros`, con el número en una variable (`"telefono_env": "RECEPCION_WHATSAPP"`) o directo (`"telefono": "573001234567"`).
+- Herramientas del modo equipo (de solo lectura): `agenda_del_dia`, `buscar_reservas`, `pendientes_del_equipo`, `revisar_bono`, `consultar_disponibilidad`, `consultar_catalogo`. Un cliente nunca puede ejecutarlas, y el equipo no usa las de ventas.
+
 ### Bonos regalo
 
 Cualquier plan de precio fijo se puede regalar. Vivi pide el plan, los nombres de quienes lo reciben, la firma ("De:") y la dedicatoria (va **tal cual** la escribe el cliente), registra el bono con un código `RVB-XXXXXX` y entrega el valor y los datos de pago (se paga completo). El dueño recibe el aviso y responde:
@@ -181,6 +189,7 @@ WhatsApp solo permite texto libre si el cliente escribió en las últimas 24 h. 
 | `WHATSAPP_VERIFY_TOKEN` | Lo inventas tú; debe coincidir con el del webhook (paso 5) |
 | `WHATSAPP_APP_SECRET` | Configuración de la app → Básica → **Clave secreta**. Valida que el webhook viene de Meta. Ponlo siempre en producción |
 | `OWNER_WHATSAPP` | Número que recibe los avisos, con código de país y sin `+` |
+| `RECEPCION_WHATSAPP` | Opcional. Número de la recepción: modo equipo y mismos comandos que el dueño |
 | `DATABASE_URL` | `file:./dev.db` en local (la ruta es relativa a `prisma/`) |
 | `ADMIN_TOKEN` | Lo inventas tú; habilita `/admin/*` |
 | `PORT`, `TIMEZONE`, `LOG_LEVEL` | Servidor |

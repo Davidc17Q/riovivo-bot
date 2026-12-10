@@ -7,7 +7,7 @@ import { reservasDelCliente } from "../services/reservas";
 import { textoHumano, textoLocal } from "../services/tiempo";
 import type { Tenant } from "../tenants/loader";
 import type { ContextoTool } from "../tools/definicion";
-import { buscarHerramienta, definicionesTools } from "./tools";
+import { buscarHerramienta, definicionesTools, type ModoAgente } from "./tools";
 
 // Tope de vueltas modelo → herramientas → modelo por cada mensaje del cliente.
 const MAX_ITERACIONES = 8;
@@ -33,6 +33,26 @@ export interface RespuestaAgente {
  * con las herramientas) y el contexto del turno (cambia siempre, va después del
  * punto de caché para no invalidarlo).
  */
+const PROMPT_EQUIPO_GENERICO =
+  "Eres el asistente interno del equipo de este negocio. Respondes consultas de agenda, reservas, pagos y bonos usando solo tus herramientas, de forma breve y concreta. No inventas datos. Para confirmar, registrar pagos o marcar bonos, indica el comando exacto (CONFIRMAR N, RECHAZAR N, CANCELAR N, PAGADO N, PAGADO RVB-XXXXXX, BONO RVB-XXXXXX, USADO RVB-XXXXXX).";
+
+async function construirSystemEquipo(tenant: Tenant, miembro: string): Promise<Anthropic.TextBlockParam[]> {
+  const zona = tenant.config.zona_horaria;
+  const ahora = new Date();
+  return [
+    { type: "text", text: tenant.promptEquipo || PROMPT_EQUIPO_GENERICO, cache_control: { type: "ephemeral" } },
+    {
+      type: "text",
+      text: [
+        "<contexto_actual>",
+        `Fecha y hora actual (${zona}): ${textoHumano(ahora, zona)} [${textoLocal(ahora, zona)}]`,
+        `Estás hablando con: ${miembro} (equipo de ${tenant.config.nombre})`,
+        "</contexto_actual>",
+      ].join("\n"),
+    },
+  ];
+}
+
 async function construirSystem(tenant: Tenant, conversacion: Conversacion): Promise<Anthropic.TextBlockParam[]> {
   const zona = tenant.config.zona_horaria;
   const ahora = new Date();
@@ -70,10 +90,15 @@ export async function ejecutarAgente(parametros: {
   conversacion: Conversacion;
   historial: Anthropic.MessageParam[];
   log: Logger;
+  /** "equipo" cuando escribe el dueño o alguien del equipo: otro prompt y otras herramientas. */
+  modo?: ModoAgente;
+  miembro?: string;
 }): Promise<RespuestaAgente> {
   const { tenant, conversacion, log } = parametros;
+  const modo = parametros.modo ?? "cliente";
   const mensajes = [...parametros.historial];
-  const system = await construirSystem(tenant, conversacion);
+  const system =
+    modo === "equipo" ? await construirSystemEquipo(tenant, parametros.miembro ?? "equipo") : await construirSystem(tenant, conversacion);
   const ctx: ContextoTool = { tenant, telefono: conversacion.telefono, conversacionId: conversacion.id, log };
   const usadas: string[] = [];
 
@@ -82,7 +107,7 @@ export async function ejecutarAgente(parametros: {
       model: env.ANTHROPIC_MODEL,
       max_tokens: MAX_TOKENS,
       system,
-      tools: definicionesTools,
+      tools: definicionesTools(modo),
       messages: mensajes,
       ...(env.ANTHROPIC_EFFORT ? { output_config: { effort: env.ANTHROPIC_EFFORT } } : {}),
     });
@@ -120,7 +145,7 @@ export async function ejecutarAgente(parametros: {
     const resultados: Anthropic.ToolResultBlockParam[] = [];
     for (const llamada of llamadas) {
       usadas.push(llamada.name);
-      const herramienta = buscarHerramienta(llamada.name);
+      const herramienta = buscarHerramienta(llamada.name, modo);
       const resultado = herramienta
         ? await herramienta.ejecutar(ctx, llamada.input)
         : { esError: true, contenido: JSON.stringify({ error: "herramienta_desconocida" }) };

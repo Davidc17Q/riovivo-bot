@@ -6,6 +6,7 @@ import { consultarDisponibilidad } from "../tools/consultarDisponibilidad";
 import { crearBonoRegalo } from "../tools/crearBonoRegalo";
 import { crearSolicitudReserva } from "../tools/crearSolicitudReserva";
 import type { Herramienta } from "../tools/definicion";
+import { agendaEquipo, buscarReservasEquipo, pendientesEquipo, revisarBonoEquipo } from "../tools/equipo";
 import { guardarDatosCliente } from "../tools/guardarDatosCliente";
 import { notificarHumano } from "../tools/notificarHumano";
 import { programarRecordatorio } from "../tools/programarRecordatorio";
@@ -23,8 +24,29 @@ const HERRAMIENTAS: Herramienta[] = [
   consultarBono,
 ];
 
-export const definicionesTools: Anthropic.Tool[] = HERRAMIENTAS.map((h) => h.definicion);
+// Modo equipo: consultas internas de solo lectura (las acciones son comandos explícitos).
+const HERRAMIENTAS_EQUIPO: Herramienta[] = [
+  consultarCatalogo,
+  consultarDisponibilidad,
+  agendaEquipo,
+  buscarReservasEquipo,
+  pendientesEquipo,
+  revisarBonoEquipo,
+];
 
-export function buscarHerramienta(nombre: string): Herramienta | undefined {
-  return HERRAMIENTAS.find((h) => h.nombre === nombre);
+export type ModoAgente = "cliente" | "equipo";
+
+const POR_MODO: Record<ModoAgente, Herramienta[]> = { cliente: HERRAMIENTAS, equipo: HERRAMIENTAS_EQUIPO };
+const DEFINICIONES: Record<ModoAgente, Anthropic.Tool[]> = {
+  cliente: HERRAMIENTAS.map((h) => h.definicion),
+  equipo: HERRAMIENTAS_EQUIPO.map((h) => h.definicion),
+};
+
+export function definicionesTools(modo: ModoAgente = "cliente"): Anthropic.Tool[] {
+  return DEFINICIONES[modo];
+}
+
+/** Solo se ejecutan herramientas del modo actual: el cliente nunca alcanza las del equipo. */
+export function buscarHerramienta(nombre: string, modo: ModoAgente = "cliente"): Herramienta | undefined {
+  return POR_MODO[modo].find((h) => h.nombre === nombre);
 }
