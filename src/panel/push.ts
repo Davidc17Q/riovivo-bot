@@ -64,13 +64,17 @@ export interface AvisoPush {
   conversacionId: number;
   /** true si el chat lo atiende la recepción o Vivi pidió ayuda: le llega también a quien eligió "solo importantes". */
   importante: boolean;
+  /** Solo a este dispositivo (botón "Probar aviso"). */
+  endpoint?: string;
 }
 
 /** Envía el aviso a todos los dispositivos suscritos. Nunca lanza: un fallo aquí no afecta al cliente. */
 export async function notificarPanel(tenant: Tenant, aviso: AvisoPush): Promise<void> {
   try {
     const suscripciones = await prisma.pushSuscripcion.findMany({
-      where: { tenantId: tenant.id, ...(aviso.importante ? {} : { modo: "todos" }) },
+      where: aviso.endpoint
+        ? { tenantId: tenant.id, endpoint: aviso.endpoint }
+        : { tenantId: tenant.id, ...(aviso.importante ? {} : { modo: "todos" }) },
     });
     if (suscripciones.length === 0) return;
     const { publica, privada } = await obtenerClaves();
@@ -80,6 +84,7 @@ export async function notificarPanel(tenant: Tenant, aviso: AvisoPush): Promise<
       url: `/panel?c=${aviso.conversacionId}`,
       etiqueta: `chat-${aviso.conversacionId}`,
     });
+    let enviadas = 0;
     await Promise.all(
       suscripciones.map(async (s) => {
         try {
@@ -89,6 +94,7 @@ export async function notificarPanel(tenant: Tenant, aviso: AvisoPush): Promise<
             urgency: "high",
           });
           await prisma.pushSuscripcion.update({ where: { id: s.id }, data: { ultimoEnvio: new Date() } });
+          enviadas += 1;
         } catch (error) {
           const estado = (error as { statusCode?: number }).statusCode;
           // 404/410: el celular revocó el permiso o desinstaló la app.
@@ -97,6 +103,7 @@ export async function notificarPanel(tenant: Tenant, aviso: AvisoPush): Promise<
         }
       }),
     );
+    logger.info({ tenant: tenant.id, enviadas, dispositivos: suscripciones.length }, "Notificación push enviada");
   } catch (error) {
     logger.warn({ err: error, tenant: tenant.id }, "Fallo al preparar notificaciones push");
   }

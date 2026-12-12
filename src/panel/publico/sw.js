@@ -11,26 +11,25 @@ self.addEventListener("push", (evento) => {
   } catch (_) {
     datos = { cuerpo: evento.data ? evento.data.text() : "" };
   }
+  // Se muestra siempre, también con la bandeja abierta: el sonido y la vibración del
+  // sistema son los más notorios del celular.
   evento.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((ventanas) => {
-      // Si la bandeja está abierta y a la vista, ya suena el aviso del panel: no se duplica.
-      const visible = ventanas.some((v) => v.visibilityState === "visible" && v.focused);
-      if (visible) return undefined;
-      return self.registration.showNotification(datos.titulo || "Nuevo mensaje", {
-        body: datos.cuerpo || "",
-        tag: datos.etiqueta || "bandeja",
-        renotify: true,
-        icon: "/panel/icono.png",
-        badge: "/panel/icono.png",
-        data: { url: datos.url || "/panel" },
-      });
+    self.registration.showNotification(datos.titulo || "Nuevo mensaje", {
+      body: datos.cuerpo || "",
+      tag: datos.etiqueta || "bandeja",
+      renotify: true,
+      requireInteraction: true,
+      vibrate: [300, 120, 300, 120, 500],
+      icon: "/panel/icono.png",
+      badge: "/panel/icono.png",
+      data: { url: datos.url || "/panel" },
     }),
   );
 });
 
 self.addEventListener("notificationclick", (evento) => {
   evento.notification.close();
-  const url = new URL(evento.notification.data?.url || "/panel", self.location.origin).href;
+  const url = new URL(evento.notification.data?.url || "/panel", self.location.origin).href.replace("?c=0", "");
   evento.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((ventanas) => {
       const abierta = ventanas.find((v) => new URL(v.url).pathname === "/panel");

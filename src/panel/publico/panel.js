@@ -89,24 +89,39 @@
   }
 
   // ---------- Sonido suave cuando llega algo nuevo ----------
+  // Tres notas ascendentes, fuertes y claras (tipo timbre de recepción).
   let audio;
   function avisoSonoro() {
+    if (estado.pushActivo) return; // el celular ya suena con la notificación del sistema
     try {
       audio = audio || new AudioContext();
-      const o = audio.createOscillator();
-      const g = audio.createGain();
-      o.type = "sine";
-      o.frequency.value = 880;
-      g.gain.setValueAtTime(0.0001, audio.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.08, audio.currentTime + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.35);
-      o.connect(g).connect(audio.destination);
-      o.start();
-      o.stop(audio.currentTime + 0.4);
+      if (audio.state === "suspended") audio.resume();
+      const inicio = audio.currentTime;
+      [784, 988, 1319].forEach((frecuencia, i) => {
+        const t = inicio + i * 0.16;
+        const o = audio.createOscillator();
+        const g = audio.createGain();
+        o.type = "triangle";
+        o.frequency.value = frecuencia;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.5, t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + (i === 2 ? 0.6 : 0.22));
+        o.connect(g).connect(audio.destination);
+        o.start(t);
+        o.stop(t + 0.65);
+      });
+      if (navigator.vibrate) navigator.vibrate([250, 100, 250]);
     } catch (_) {
       /* sin sonido */
     }
   }
+  // El navegador solo deja sonar después de que la persona toca la página una vez.
+  document.addEventListener("pointerdown", () => {
+    try {
+      audio = audio || new AudioContext();
+      if (audio.state === "suspended") audio.resume();
+    } catch (_) {}
+  }, { once: true });
 
   // ---------- Acceso ----------
   function detenerTimers() {
@@ -488,6 +503,7 @@
     }
     const sub = await suscripcionActual().catch(() => null);
     const activos = Boolean(sub) && Notification.permission === "granted";
+    estado.pushActivo = activos;
     boton.classList.toggle("activos", activos);
     punto.hidden = false;
     boton.title = activos ? "Avisos activados en este dispositivo" : "Activar avisos";
@@ -511,6 +527,7 @@
     $("btn-activar-avisos").hidden = activos;
     $("btn-activar-avisos").disabled = necesitaInstalar || bloqueado || !soportaPush;
     $("btn-desactivar-avisos").hidden = !activos;
+    $("btn-probar-avisos").hidden = !activos;
     $("avisos-error").textContent = "";
     document.querySelectorAll('#avisos-modo input[name="modo"]').forEach((r) => (r.checked = r.value === modoGuardado()));
   }
@@ -551,6 +568,15 @@
     } catch (e) {
       error.textContent = `No se pudieron activar los avisos: ${e.message || e}`;
     }
+  });
+
+  $("btn-probar-avisos").addEventListener("click", async () => {
+    const sub = await suscripcionActual().catch(() => null);
+    if (!sub) return;
+    $("avisos-error").textContent = "";
+    await api("/push/probar", { method: "POST", body: JSON.stringify({ endpoint: sub.endpoint }) })
+      .then(() => ($("avisos-estado").textContent = "Aviso de prueba enviado. Debería aparecer arriba en unos segundos."))
+      .catch((e) => ($("avisos-error").textContent = e.message));
   });
 
   $("btn-desactivar-avisos").addEventListener("click", async () => {

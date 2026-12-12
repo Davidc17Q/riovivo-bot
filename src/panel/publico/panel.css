@@ -104,6 +104,8 @@ input, textarea { font: inherit; color: inherit; }
 .opcion input { margin-top: 3px; accent-color: var(--agua); }
 .opcion:has(input:checked) { border-color: var(--agua); background: var(--agua-clara); }
 .dialogo-acciones { display: grid; gap: 8px; }
+.dialogo .avisos-ayuda { font-size: 12.5px; color: var(--tenue); }
+.dialogo { max-height: calc(100dvh - 32px); overflow-y: auto; }
 .btn-cerrar { height: 40px; border: 0; background: none; color: var(--suave); font-weight: 600; }
 .chip-avatar {
   width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;

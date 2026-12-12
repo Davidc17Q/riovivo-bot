@@ -9,7 +9,7 @@ import { enCola } from "../services/entrada";
 import { enControlHumano, vencimientoControl } from "../services/handover";
 import { listarTenants, type Tenant } from "../tenants/loader";
 import { enviarTexto } from "../whatsapp/cliente";
-import { borrarSuscripcion, clavePublicaPush, guardarSuscripcion } from "./push";
+import { borrarSuscripcion, clavePublicaPush, guardarSuscripcion, notificarPanel } from "./push";
 import {
   abrirSesion,
   bloqueadoPorIntentos,
@@ -172,6 +172,19 @@ export function registrarPanel(app: FastifyInstance): void {
       .safeParse(req.body);
     if (!cuerpo.success) return reply.code(400).send({ error: "Suscripción inválida" });
     await guardarSuscripcion(req.tenantPanel as Tenant, cuerpo.data.suscripcion, cuerpo.data.autor || undefined, cuerpo.data.modo);
+    return { ok: true };
+  });
+
+  app.post("/panel/api/push/probar", { preHandler: guard }, async (req, reply) => {
+    const cuerpo = z.object({ endpoint: z.string().url().max(1000) }).safeParse(req.body);
+    if (!cuerpo.success) return reply.code(400).send({ error: "Parámetros inválidos" });
+    await notificarPanel(req.tenantPanel as Tenant, {
+      titulo: "🔔 Aviso de prueba",
+      cuerpo: "Así te llegarán los mensajes de los clientes.",
+      conversacionId: 0,
+      importante: true,
+      endpoint: cuerpo.data.endpoint,
+    });
     return { ok: true };
   });
 
