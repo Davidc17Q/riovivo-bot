@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#243444">
+  <!-- Se puede agregar a la pantalla de inicio del celular y abre como una app. -->
+  <link rel="manifest" href="/panel/manifest.webmanifest">
+  <link rel="icon" href="/panel/icono.png">
+  <link rel="apple-touch-icon" href="/panel/icono.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Bandeja"> 
+  <title>Bandeja de recepción</title>
+  <link rel="stylesheet" href="/panel/panel.css">
+</head>
+<body>
+  <!-- Acceso -->
+  <main id="login" class="login" hidden>
+    <form id="form-login" class="login-card" autocomplete="on">
+      <p class="login-eyebrow">Recepción</p>
+      <h1 class="login-titulo">Bandeja de conversaciones</h1>
+      <p class="login-texto">Atiende a los clientes de WhatsApp junto a Vivi.</p>
+      <label class="campo">
+        <span>Clave de acceso</span>
+        <input id="clave" type="password" name="password" autocomplete="current-password" required>
+      </label>
+      <p id="login-error" class="login-error" role="alert"></p>
+      <button class="btn btn-primario btn-bloque" type="submit">Entrar</button>
+    </form>
+  </main>
+
+  <!-- Bandeja -->
+  <div id="app" class="app" hidden>
+    <header class="barra">
+      <div class="barra-marca">
+        <img id="logo" alt="" class="barra-logo" hidden>
+        <span class="barra-titulo">Bandeja</span>
+      </div>
+      <div class="barra-acciones">
+        <button id="btn-avisos" class="btn-avisos" type="button" aria-label="Avisos en este dispositivo" title="Avisos">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          <span id="avisos-punto" class="avisos-punto" hidden></span>
+        </button>
+        <button id="btn-nombre" class="chip-usuario" type="button" title="Cambiar nombre">
+          <span class="chip-avatar" id="avatar"></span><span id="nombre-usuario"></span>
+        </button>
+        <button id="btn-salir" class="btn-texto" type="button">Salir</button>
+      </div>
+    </header>
+
+    <div class="cuerpo">
+      <aside class="lista" id="panel-lista">
+        <div class="lista-cabeza">
+          <input id="buscar" class="buscar" type="search" placeholder="Buscar por nombre o teléfono" autocomplete="off">
+          <div class="filtros" role="tablist">
+            <button class="filtro activo" data-filtro="todos" type="button" role="tab">Todos</button>
+            <button class="filtro" data-filtro="atencion" type="button" role="tab">Piden ayuda <span class="filtro-n" id="n-atencion"></span></button>
+            <button class="filtro" data-filtro="recepcion" type="button" role="tab">Con recepción <span class="filtro-n" id="n-recepcion"></span></button>
+          </div>
+        </div>
+        <ul id="conversaciones" class="conversaciones" aria-label="Conversaciones"></ul>
+        <p id="lista-vacia" class="lista-vacia" hidden>No hay conversaciones aquí.</p>
+      </aside>
+
+      <section class="chat" id="panel-chat" aria-live="polite">
+        <div id="chat-vacio" class="chat-vacio">
+          <p class="chat-vacio-titulo">Elige una conversación</p>
+          <p>Vivi responde sola. Cuando escribes en un chat, lo tomas tú y Vivi se queda en silencio ahí hasta que se lo devuelvas.</p>
+        </div>
+
+        <div id="chat-activo" class="chat-activo" hidden>
+          <header class="chat-cabeza">
+            <button id="btn-volver" class="btn-volver" type="button" aria-label="Volver a la lista">‹</button>
+            <div class="chat-persona">
+              <p id="chat-nombre" class="chat-nombre"></p>
+              <p id="chat-telefono" class="chat-telefono"></p>
+            </div>
+            <div class="chat-control">
+              <span id="estado" class="estado"></span>
+              <button id="btn-control" class="btn" type="button"></button>
+            </div>
+          </header>
+          <div id="aviso-atencion" class="aviso aviso-atencion" hidden>Vivi pidió ayuda del equipo en este chat. Revisa el último mensaje y responde.</div>
+          <div id="mensajes" class="mensajes"></div>
+          <form id="form-responder" class="redactar">
+            <div id="aviso-ventana" class="aviso aviso-ventana" hidden>
+              Este cliente no escribe hace más de 24 horas. WhatsApp no permite escribirle hasta que vuelva a escribir.
+            </div>
+            <p id="error-envio" class="error-envio" role="alert" hidden></p>
+            <div class="redactar-fila">
+              <textarea id="texto" rows="1" placeholder="Escribe tu respuesta…" maxlength="4000" enterkeyhint="send" autocapitalize="sentences"></textarea>
+              <button id="btn-enviar" class="btn btn-primario" type="submit">Enviar</button>
+            </div>
+            <p id="pista" class="pista"></p>
+          </form>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Nombre de quien atiende -->
+  <dialog id="dialogo-nombre" class="dialogo">
+    <form method="dialog" id="form-nombre">
+      <h2>¿Quién atiende?</h2>
+      <p>Tu nombre aparece en el panel junto a tus mensajes. El cliente no lo ve.</p>
+      <label class="campo">
+        <span>Nombre</span>
+        <input id="input-nombre" maxlength="40" required autocomplete="given-name">
+      </label>
+      <button class="btn btn-primario btn-bloque" type="submit">Guardar</button>
+    </form>
+  </dialog>
+
+  <!-- Avisos al celular -->
+  <dialog id="dialogo-avisos" class="dialogo">
+    <form method="dialog" id="form-avisos">
+      <h2>Avisos en este dispositivo</h2>
+      <p id="avisos-estado">Recibe una notificación cuando un cliente escriba, aunque no tengas la bandeja abierta.</p>
+      <p id="avisos-ios" class="avisos-nota" hidden>En iPhone, primero toca <strong>Compartir → Agregar a pantalla de inicio</strong> y abre la bandeja desde ese ícono. Ahí podrás activar los avisos.</p>
+      <p id="avisos-bloqueado" class="avisos-nota" hidden>Los avisos están bloqueados para esta página. Actívalos en los ajustes del navegador (permisos del sitio → Notificaciones) y vuelve a intentarlo.</p>
+      <fieldset class="opciones" id="avisos-modo">
+        <legend>Avisarme de</legend>
+        <label class="opcion"><input type="radio" name="modo" value="todos" checked> <span><strong>Todos los mensajes</strong><br>Cada vez que un cliente escriba.</span></label>
+        <label class="opcion"><input type="radio" name="modo" value="atencion"> <span><strong>Solo lo importante</strong><br>Chats que atiende la recepción y cuando Vivi pide ayuda.</span></label>
+      </fieldset>
+      <p id="avisos-error" class="login-error" role="alert"></p>
+      <div class="dialogo-acciones">
+        <button id="btn-activar-avisos" class="btn btn-primario btn-bloque" type="button">Activar avisos</button>
+        <button id="btn-desactivar-avisos" class="btn btn-bloque" type="button" hidden>Desactivar en este dispositivo</button>
+        <button class="btn-cerrar" value="cerrar" type="submit">Cerrar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/panel/panel.js"></script>
+</body>
+</html>

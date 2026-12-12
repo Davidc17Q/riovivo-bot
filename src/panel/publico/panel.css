@@ -1,0 +1,249 @@
+/* Bandeja de recepción — Río Vivo. Mismos colores que el voucher y el bono. */
+:root {
+  --noche: #243444;
+  --tinta: #1e2a36;
+  --suave: #5d6c7a;
+  --tenue: #8a97a3;
+  --linea: #dde4e9;
+  --agua: #1c97a5;
+  --agua-oscura: #157b87;
+  --agua-clara: #e3f3f5;
+  --fondo: #f3f6f8;
+  --papel: #ffffff;
+  --ambar: #a86512;
+  --ambar-fondo: #fdf3e3;
+  --rojo: #b3261e;
+  --rojo-fondo: #fdecea;
+  --radio: 10px;
+  --sombra: 0 1px 2px rgba(30, 42, 54, 0.06), 0 4px 16px rgba(30, 42, 54, 0.06);
+  --fuente: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: var(--fuente);
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--tinta);
+  background: var(--fondo);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+
+input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--agua); outline-offset: 2px; }
+
+/* ---------- Botones ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; padding: 0 16px;
+  border: 1px solid var(--linea); border-radius: 8px;
+  background: var(--papel); font-weight: 600; font-size: 14px; white-space: nowrap;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.btn:hover { background: var(--fondo); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.btn-primario { background: var(--agua); border-color: var(--agua); color: #fff; }
+.btn-primario:hover { background: var(--agua-oscura); border-color: var(--agua-oscura); }
+.btn-devolver { background: var(--noche); border-color: var(--noche); color: #fff; }
+.btn-devolver:hover { background: var(--tinta); }
+.btn-bloque { width: 100%; }
+.btn-texto { background: none; border: 0; padding: 8px; color: rgba(255, 255, 255, 0.8); font-size: 14px; }
+.btn-texto:hover { color: #fff; }
+
+.campo { display: grid; gap: 6px; margin: 0 0 16px; font-size: 13px; font-weight: 600; color: var(--suave); }
+.campo input {
+  height: 44px; padding: 0 12px; border: 1px solid var(--linea); border-radius: 8px;
+  background: var(--papel); font-size: 16px; font-weight: 400; color: var(--tinta);
+}
+.campo input:focus { border-color: var(--agua); outline: none; box-shadow: 0 0 0 3px var(--agua-clara); }
+
+/* ---------- Acceso ---------- */
+.login { min-height: 100%; display: grid; place-items: center; padding: 24px; background: var(--noche); }
+.login-card { width: 100%; max-width: 380px; padding: 32px; border-radius: 14px; background: var(--papel); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25); }
+.login-eyebrow { margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--agua); }
+.login-titulo { margin: 0 0 6px; font-size: 22px; line-height: 1.25; }
+.login-texto { margin: 0 0 24px; color: var(--suave); }
+.login-error { min-height: 20px; margin: -6px 0 10px; font-size: 13px; color: var(--rojo); }
+
+/* ---------- Estructura ---------- */
+/* dvh: el alto real visible en el celular (barra del navegador y teclado). */
+.app { height: 100%; height: 100dvh; display: flex; flex-direction: column; }
+.barra {
+  flex: none; height: 56px; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 16px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right));
+  background: var(--noche); color: #fff;
+}
+.barra-marca { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.barra-logo { height: 30px; width: auto; }
+.barra-titulo { font-weight: 600; font-size: 15px; padding-left: 12px; border-left: 1px solid rgba(255, 255, 255, 0.2); }
+.barra-acciones { display: flex; align-items: center; gap: 4px; }
+.chip-usuario {
+  display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 4px;
+  border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 999px; background: none; color: #fff; font-size: 14px;
+}
+.chip-usuario:hover { background: rgba(255, 255, 255, 0.08); }
+.btn-avisos {
+  position: relative; width: 40px; height: 40px; display: grid; place-items: center;
+  border: 0; border-radius: 50%; background: none; color: rgba(255, 255, 255, 0.85);
+}
+.btn-avisos:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.avisos-punto { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: #f2a93b; box-shadow: 0 0 0 2px var(--noche); }
+.btn-avisos.activos .avisos-punto { background: #4cc38a; }
+.avisos-nota { padding: 10px 12px; border-radius: 8px; background: var(--ambar-fondo); color: var(--ambar) !important; }
+.opciones { margin: 0 0 16px; padding: 0; border: 0; display: grid; gap: 8px; }
+.opciones legend { margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--suave); }
+.opcion { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--linea); border-radius: 10px; font-size: 14px; color: var(--suave); cursor: pointer; }
+.opcion strong { color: var(--tinta); }
+.opcion input { margin-top: 3px; accent-color: var(--agua); }
+.opcion:has(input:checked) { border-color: var(--agua); background: var(--agua-clara); }
+.dialogo-acciones { display: grid; gap: 8px; }
+.btn-cerrar { height: 40px; border: 0; background: none; color: var(--suave); font-weight: 600; }
+.chip-avatar {
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--agua); font-size: 12px; font-weight: 700;
+}
+
+.cuerpo { flex: 1; min-height: 0; display: grid; grid-template-columns: 360px 1fr; }
+
+/* ---------- Lista ---------- */
+.lista { min-height: 0; display: flex; flex-direction: column; background: var(--papel); border-right: 1px solid var(--linea); }
+.lista-cabeza { flex: none; padding: 12px; border-bottom: 1px solid var(--linea); }
+.buscar {
+  width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--linea); border-radius: 8px;
+  background: var(--fondo); font-size: 15px;
+}
+.buscar:focus { outline: none; border-color: var(--agua); background: var(--papel); }
+.filtros { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
+.filtro {
+  flex: none; height: 32px; padding: 0 12px; border: 1px solid var(--linea); border-radius: 999px;
+  background: var(--papel); font-size: 13px; font-weight: 500; color: var(--suave);
+}
+.filtro.activo { background: var(--noche); border-color: var(--noche); color: #fff; }
+.filtro-n:empty { display: none; }
+.filtro-n { margin-left: 2px; font-variant-numeric: tabular-nums; font-weight: 700; }
+
+.conversaciones { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; -webkit-overflow-scrolling: touch; }
+.conversaciones:empty { display: none; }
+.item {
+  display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; width: 100%;
+  padding: 12px 16px; border: 0; border-bottom: 1px solid var(--linea); background: var(--papel); text-align: left;
+}
+.item:hover { background: var(--fondo); }
+.item.activo { background: var(--agua-clara); box-shadow: inset 3px 0 0 var(--agua); }
+.item-nombre { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item-hora { font-size: 12px; color: var(--tenue); font-variant-numeric: tabular-nums; text-align: right; }
+.item-ultimo { font-size: 14px; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item.no-leido .item-nombre, .item.no-leido .item-ultimo { color: var(--tinta); }
+.item.no-leido .item-ultimo { font-weight: 500; }
+.item-marcas { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
+.item-etiquetas { grid-column: 1 / -1; display: flex; gap: 6px; margin-top: 4px; }
+.etiqueta { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.etiqueta-recepcion { background: var(--noche); color: #fff; }
+.etiqueta-atencion { background: var(--ambar-fondo); color: var(--ambar); }
+.contador {
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center;
+  background: var(--agua); color: #fff; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.lista-vacia { flex: 1; margin: 0; padding: 32px 16px; text-align: center; color: var(--tenue); }
+
+/* ---------- Chat ---------- */
+.chat { min-height: 0; display: flex; flex-direction: column; background: var(--fondo); }
+.chat-vacio { margin: auto; max-width: 380px; padding: 24px; text-align: center; color: var(--suave); }
+.chat-vacio-titulo { margin: 0 0 8px; font-size: 18px; font-weight: 600; color: var(--tinta); }
+.chat-activo { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.chat-cabeza {
+  flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+  background: var(--papel); border-bottom: 1px solid var(--linea);
+}
+.btn-volver { display: none; width: 40px; height: 40px; border: 0; border-radius: 8px; background: none; font-size: 28px; line-height: 1; color: var(--suave); }
+.chat-persona { flex: 1; min-width: 0; }
+.chat-nombre { margin: 0; font-weight: 600; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-telefono { margin: 0; font-size: 13px; color: var(--tenue); font-variant-numeric: tabular-nums; }
+.chat-control { display: flex; align-items: center; gap: 12px; }
+.estado { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--suave); text-align: right; }
+.estado::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--agua); }
+.estado.humano::before { background: var(--ambar); }
+
+.aviso { flex: none; padding: 10px 16px; font-size: 14px; }
+.aviso-atencion { background: var(--ambar-fondo); color: var(--ambar); border-bottom: 1px solid #f3dcb4; }
+.aviso-ventana { margin: 0 0 10px; padding: 10px 12px; border-radius: 8px; background: var(--ambar-fondo); color: var(--ambar); }
+
+.mensajes { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 16px 12px; display: flex; flex-direction: column; gap: 6px; }
+.dia { align-self: center; margin: 12px 0 6px; padding: 3px 10px; border-radius: 999px; background: #e6ebef; font-size: 12px; font-weight: 600; color: var(--suave); }
+.msg { max-width: min(560px, 82%); display: flex; flex-direction: column; }
+.msg-burbuja { padding: 8px 12px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; box-shadow: 0 1px 1px rgba(30, 42, 54, 0.06); }
+.msg-meta { margin: 3px 4px 0; font-size: 11.5px; color: var(--tenue); font-variant-numeric: tabular-nums; }
+.msg-cliente { align-self: flex-start; }
+.msg-cliente .msg-burbuja { background: var(--papel); border-top-left-radius: 4px; }
+.msg-vivi, .msg-recepcion { align-self: flex-end; align-items: flex-end; }
+.msg-vivi .msg-burbuja { background: var(--agua-clara); border-top-right-radius: 4px; }
+.msg-recepcion .msg-burbuja { background: var(--noche); color: #fff; border-top-right-radius: 4px; }
+.msg-autor { font-weight: 600; color: var(--suave); }
+.msg-sistema { align-self: center; max-width: min(520px, 92%); }
+.msg-sistema .msg-burbuja { background: transparent; box-shadow: none; border: 1px dashed var(--linea); color: var(--suave); font-size: 13.5px; }
+.msg-sistema .msg-meta { text-align: center; }
+.msg-pendiente { opacity: 0.6; }
+
+.redactar { flex: none; padding: 12px 16px; padding-bottom: max(12px, env(safe-area-inset-bottom)); background: var(--papel); border-top: 1px solid var(--linea); }
+.redactar-fila { display: flex; gap: 10px; align-items: flex-end; }
+.redactar textarea {
+  flex: 1; min-height: 44px; max-height: 180px; padding: 10px 12px; resize: none;
+  border: 1px solid var(--linea); border-radius: 10px; background: var(--fondo); font-size: 15px; line-height: 1.45;
+}
+.redactar textarea:focus { outline: none; border-color: var(--agua); background: var(--papel); }
+.redactar .btn { min-height: 44px; }
+.pista { margin: 8px 2px 0; font-size: 12.5px; color: var(--tenue); }
+.error-envio { margin: 0 0 10px; padding: 10px 12px; border-radius: 8px; background: var(--rojo-fondo); color: var(--rojo); font-size: 14px; }
+
+/* ---------- Diálogo ---------- */
+.dialogo { width: min(380px, calc(100% - 32px)); padding: 28px; border: 0; border-radius: 14px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25); }
+.dialogo::backdrop { background: rgba(30, 42, 54, 0.45); }
+.dialogo h2 { margin: 0 0 6px; font-size: 19px; }
+.dialogo p { margin: 0 0 18px; color: var(--suave); font-size: 14px; }
+
+/* ---------- Tablet y celular: una columna ---------- */
+@media (max-width: 860px) {
+  .cuerpo { grid-template-columns: 1fr; }
+  .cuerpo.viendo-chat .lista { display: none; }
+  .cuerpo:not(.viendo-chat) .chat { display: none; }
+  .btn-volver { display: grid; place-items: center; margin-left: -8px; }
+  .barra-titulo { display: none; }
+  #nombre-usuario { display: none; }
+  .chip-usuario { padding: 0 4px; }
+  /* 16 px evita que el iPhone haga zoom al tocar un campo. */
+  .buscar, .redactar textarea, .campo input { font-size: 16px; }
+  .item { padding: 14px 16px; }
+
+  /* Cabecera del chat: nombre y botón arriba, estado en una línea debajo. */
+  .chat-cabeza { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 8px; padding: 8px 12px; }
+  .chat-control { display: contents; }
+  .chat-control .btn { grid-column: 3; grid-row: 1; min-height: 38px; padding: 0 12px; }
+  .estado { grid-column: 1 / -1; grid-row: 2; font-size: 12.5px; text-align: left; padding: 2px 0 0; }
+  .mensajes { padding: 12px 10px 8px; }
+  .msg { max-width: 86%; }
+  .redactar { padding: 8px 10px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .redactar .btn { padding: 0 14px; }
+  .pista { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* En pantallas táctiles el :hover se queda pegado tras tocar: se anula. */
+@media (hover: none) {
+  .btn:hover { background: var(--papel); }
+  .btn-primario:hover { background: var(--agua); border-color: var(--agua); }
+  .btn-devolver:hover { background: var(--noche); border-color: var(--noche); }
+  .item:hover { background: var(--papel); }
+  .item.activo:hover { background: var(--agua-clara); }
+  .chip-usuario:hover { background: none; }
+  .btn-avisos:hover { background: none; }
+}

@@ -16,6 +16,9 @@ import { registrarPagoYEnviarVoucher } from "../voucher/enviar";
 import { estadoBonoParaDueno, marcarBonoUsado, normalizarCodigo, registrarPagoBono } from "../bono/servicio";
 import { enviarDocumento } from "../whatsapp/cliente";
 import { normalizarTelefono } from "./texto";
+import { conversacionEnControlHumano, enControlHumano } from "./handover";
+import { prisma } from "../db/prisma";
+import { notificarPanel } from "../panel/push";
 
 export const MENSAJE_FALLBACK = "¡Hola! Dame un momentico y ya te ayudo 🙏";
 export const MENSAJE_SOLO_TEXTO =
@@ -44,13 +47,15 @@ export interface ResultadoEntrada {
   herramientas: string[];
   duplicado?: boolean;
   error?: boolean;
+  /** La recepción atiende este chat desde el panel: se guardó el mensaje y Vivi no respondió. */
+  controlHumano?: boolean;
 }
 
 // Cola por conversación: los mensajes de un mismo cliente se procesan de a uno
 // para que el historial no se mezcle si escribe varias veces seguidas.
 const colas = new Map<string, Promise<unknown>>();
 
-function enCola<T>(clave: string, tarea: () => Promise<T>): Promise<T> {
+export function enCola<T>(clave: string, tarea: () => Promise<T>): Promise<T> {
   const anterior = colas.get(clave) ?? Promise.resolve();
   const actual = anterior.catch(() => undefined).then(tarea);
   colas.set(clave, actual);
@@ -109,10 +114,26 @@ async function procesar(m: MensajeEntrante): Promise<ResultadoEntrada> {
   };
 
   try {
+    const conversacion = await obtenerOCrearConversacion(tenant, telefono, m.nombrePerfil);
+    // Dueño y equipo: comandos y modo interno. Nadie más llega a esto.
+    const miembro = tenant.miembroEquipo(telefono);
+    // Handover: si la recepción tomó el chat, el mensaje se guarda para el panel y Vivi no responde.
+    const atiendeRecepcion = !miembro && enControlHumano(conversacion);
+
     let textoEntrante = m.texto;
     if (m.audio) {
       const transcrito = await transcribirNotaDeVoz(tenant, m.audio);
       if (!transcrito) {
+        if (atiendeRecepcion) {
+          await guardarMensajeEntrante(conversacion.id, "🎤 [Nota de voz que no se pudo transcribir]", m.waMessageId);
+          void notificarPanel(tenant, {
+            titulo: conversacion.nombreCliente || `+${telefono}`,
+            cuerpo: "🎤 Nota de voz",
+            conversacionId: conversacion.id,
+            importante: true,
+          });
+          return { respuesta: null, herramientas: [], controlHumano: true };
+        }
         await responder(MENSAJE_AUDIO_NO_ENTENDIDO);
         return { respuesta: MENSAJE_AUDIO_NO_ENTENDIDO, herramientas: [], error: true };
       }
@@ -120,13 +141,23 @@ async function procesar(m: MensajeEntrante): Promise<ResultadoEntrada> {
       log.info({ caracteres: transcrito.length }, "Nota de voz transcrita");
     }
 
-    const conversacion = await obtenerOCrearConversacion(tenant, telefono, m.nombrePerfil);
     const nuevo = await guardarMensajeEntrante(conversacion.id, textoEntrante, m.waMessageId);
     if (!nuevo) return { respuesta: null, herramientas: [], duplicado: true };
+    // Aviso al celular de la recepción (si aceptó notificaciones). No se espera.
+    if (!miembro) {
+      void notificarPanel(tenant, {
+        titulo: conversacion.nombreCliente || `+${telefono}`,
+        cuerpo: textoEntrante.replace(PREFIJO_NOTA_DE_VOZ, "🎤"),
+        conversacionId: conversacion.id,
+        importante: atiendeRecepcion || conversacion.estado === "ESCALADA",
+      });
+    }
+    if (atiendeRecepcion) {
+      log.info("Chat en manos de la recepción: Vivi no responde");
+      return { respuesta: null, herramientas: [], controlHumano: true };
+    }
 
     // Comandos del dueño: no pasan por el modelo.
-    // Dueño y equipo: comandos y modo interno. Nadie más llega a esto.
-    const miembro = tenant.miembroEquipo(telefono);
     const comando = miembro ? comandoDelDueno(textoEntrante) : null;
     if (comando?.tipo === "bono") {
       if (comando.accion === "pagado") {
@@ -168,6 +199,12 @@ async function procesar(m: MensajeEntrante): Promise<ResultadoEntrada> {
       ...(miembro ? { modo: "equipo" as const, miembro: miembro.nombre } : {}),
     });
 
+    // Si la recepción tomó el chat mientras Vivi pensaba, la respuesta se descarta.
+    if (!miembro && (await conversacionEnControlHumano(conversacion.id))) {
+      log.info("La recepción tomó el chat durante la respuesta: se descarta la de Vivi");
+      return { respuesta: null, herramientas, controlHumano: true };
+    }
+
     await guardarRespuesta(conversacion.id, texto);
     await responder(texto);
     log.info({ herramientas }, "Mensaje atendido");
@@ -188,6 +225,34 @@ async function procesar(m: MensajeEntrante): Promise<ResultadoEntrada> {
     }
     return { respuesta: MENSAJE_FALLBACK, herramientas: [], error: true };
   }
+}
+
+const DESCRIPCION_ADJUNTO: Record<string, string> = {
+  image: "📷 [El cliente envió una foto]",
+  video: "🎬 [El cliente envió un video]",
+  document: "📄 [El cliente envió un documento]",
+  sticker: "[El cliente envió un sticker]",
+  location: "📍 [El cliente envió una ubicación]",
+  contacts: "👤 [El cliente envió un contacto]",
+  audio: "🎤 [El cliente envió una nota de voz]",
+};
+
+/**
+ * Foto, documento, etc. Si la recepción atiende el chat, queda registrado en la
+ * bandeja para que lo vea en el panel; si no, Vivi contesta que no puede verlo.
+ * Devuelve true si se registró para la recepción.
+ */
+export function registrarAdjunto(tenant: Tenant, telefonoCrudo: string, tipo: string, waMessageId?: string): Promise<boolean> {
+  const telefono = normalizarTelefono(telefonoCrudo, tenant.config.codigo_pais);
+  return enCola(`${tenant.id}:${telefono}`, async () => {
+    const conversacion = await prisma.conversacion.findUnique({ where: { tenantId_telefono: { tenantId: tenant.id, telefono } } });
+    if (!conversacion || tenant.miembroEquipo(telefono) || !enControlHumano(conversacion)) return false;
+    const texto = DESCRIPCION_ADJUNTO[tipo] ?? "[El cliente envió un adjunto]";
+    if (await guardarMensajeEntrante(conversacion.id, texto, waMessageId)) {
+      void notificarPanel(tenant, { titulo: conversacion.nombreCliente || `+${telefono}`, cuerpo: texto, conversacionId: conversacion.id, importante: true });
+    }
+    return true;
+  });
 }
 
 export function procesarMensajeEntrante(m: MensajeEntrante): Promise<ResultadoEntrada> {

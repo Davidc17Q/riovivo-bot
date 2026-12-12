@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { prisma } from "../db/prisma";
 import { notificarHumano as notificar } from "../services/notificaciones";
+import { notificarPanel } from "../panel/push";
 import { definirHerramienta } from "./definicion";
 
 export const notificarHumano = definirHerramienta({
@@ -18,7 +19,13 @@ export const notificarHumano = definirHerramienta({
       resumen: entrada.resumen,
       telefonoCliente: ctx.telefono,
     });
-    await prisma.conversacion.update({ where: { id: ctx.conversacionId }, data: { estado: "ESCALADA" } });
+    const conversacion = await prisma.conversacion.update({ where: { id: ctx.conversacionId }, data: { estado: "ESCALADA" } });
+    void notificarPanel(ctx.tenant, {
+      titulo: `🙋 Vivi pide ayuda · ${conversacion.nombreCliente || `+${conversacion.telefono}`}`,
+      cuerpo: entrada.resumen,
+      conversacionId: conversacion.id,
+      importante: true,
+    });
     return {
       registrada: true,
       enviada_al_equipo: aviso.enviada,

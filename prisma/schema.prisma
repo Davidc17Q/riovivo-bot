@@ -38,6 +38,12 @@ model Conversacion {
   resumen          String? // resumen acumulado de mensajes antiguos
   estado           String    @default("ACTIVA") // ACTIVA | ESCALADA
   ultimoEntranteEn DateTime? // último mensaje del cliente (ventana de 24 h de WhatsApp)
+  // Handover: mientras controlHumanoHasta esté en el futuro, Vivi no responde y
+  // atiende la recepción desde el panel. Una sola fecha (en vez de un booleano)
+  // hace que el chat vuelva solo a Vivi si la recepción lo olvida.
+  controlHumanoHasta DateTime?
+  controlHumanoPor   String? // quién tomó el chat (nombre que escribe en el panel)
+  noLeidos           Int       @default(0) // mensajes del cliente sin abrir en el panel
   creadoEn         DateTime  @default(now())
   actualizadoEn    DateTime  @updatedAt
 
@@ -51,7 +57,8 @@ model Conversacion {
 model Mensaje {
   id             Int      @id @default(autoincrement())
   conversacionId Int
-  rol            String // user | assistant
+  rol            String // user | assistant | agente (recepción, desde el panel) | sistema (avisos automáticos)
+  autor          String? // nombre de quien escribió, cuando rol = agente
   contenido      String
   waMessageId    String?  @unique // id de Meta: evita procesar dos veces un reintento
   resumido       Boolean  @default(false) // ya está incluido en Conversacion.resumen
@@ -155,4 +162,25 @@ model Bono {
   tenant Tenant @relation(fields: [tenantId], references: [id])
 
   @@index([tenantId, estado])
+}
+
+// Notificaciones push del panel: un registro por celular/navegador que las aceptó.
+model PushSuscripcion {
+  id          Int      @id @default(autoincrement())
+  tenantId    String
+  endpoint    String   @unique
+  p256dh      String
+  auth        String
+  autor       String? // nombre de quien atiende en ese dispositivo
+  modo        String   @default("todos") // todos | atencion (solo chats que atiende la recepción y piden ayuda)
+  creadoEn    DateTime @default(now())
+  ultimoEnvio DateTime?
+
+  @@index([tenantId])
+}
+
+// Ajustes internos generados por el servidor (p. ej. claves VAPID de las notificaciones).
+model Ajuste {
+  clave String @id
+  valor String
 }

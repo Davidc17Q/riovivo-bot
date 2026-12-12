@@ -96,6 +96,15 @@ const configSchema = z.object({
         .default([]),
     })
     .default({ miembros: [] }),
+  // Bandeja web de la recepción (handover).
+  panel: z
+    .object({
+      // Variable de entorno con la clave de acceso al panel de este negocio.
+      clave_env: z.string().default("PANEL_PASSWORD"),
+      // Horas sin que la recepción escriba para que el chat vuelva solo a Vivi.
+      pausa_horas: z.number().positive().max(72).default(4),
+    })
+    .default({ clave_env: "PANEL_PASSWORD", pausa_horas: 4 }),
   bonos: z
     .object({
       vigencia_meses: z.number().int().positive().default(2),
@@ -206,6 +215,11 @@ export function cargarTenants(): Tenant[] {
       logger.error({ err: error, tenant: id }, "No se pudo cargar el tenant");
     }
   }
+  return [...tenants.values()];
+}
+
+export function listarTenants(): Tenant[] {
+  if (tenants.size === 0) cargarTenants();
   return [...tenants.values()];
 }
 

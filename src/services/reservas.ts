@@ -200,7 +200,7 @@ export async function guardarEnHistorialDelCliente(tenant: Tenant, telefono: str
       select: { id: true },
     });
     if (conversacion) {
-      await prisma.mensaje.create({ data: { conversacionId: conversacion.id, rol: "assistant", contenido: texto } });
+      await prisma.mensaje.create({ data: { conversacionId: conversacion.id, rol: "sistema", contenido: texto } });
     }
   } catch (error) {
     logger.warn({ err: error, tenant: tenant.id }, "No se pudo guardar el aviso en el historial del cliente");

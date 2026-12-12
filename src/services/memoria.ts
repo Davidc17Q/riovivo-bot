@@ -25,7 +25,7 @@ export async function guardarMensajeEntrante(conversacionId: number, texto: stri
   }
   await prisma.$transaction([
     prisma.mensaje.create({ data: { conversacionId, rol: "user", contenido: texto, waMessageId: waMessageId ?? null } }),
-    prisma.conversacion.update({ where: { id: conversacionId }, data: { ultimoEntranteEn: new Date() } }),
+    prisma.conversacion.update({ where: { id: conversacionId }, data: { ultimoEntranteEn: new Date(), noLeidos: { increment: 1 } } }),
   ]);
   return true;
 }
@@ -40,10 +40,16 @@ export async function construirHistorial(conversacionId: number): Promise<Anthro
     where: { conversacionId, resumido: false },
     orderBy: { id: "asc" },
   });
-  const historial: Anthropic.MessageParam[] = mensajes.map((m) => ({
-    role: m.rol === "assistant" ? "assistant" : "user",
-    content: m.contenido,
-  }));
+  // Lo que escribió la recepción y los avisos automáticos van como turnos del
+  // negocio, marcados, para que Vivi retome sin contradecir lo acordado.
+  const historial: Anthropic.MessageParam[] = [];
+  for (const m of mensajes) {
+    const role = m.rol === "user" ? "user" : "assistant";
+    const content = m.rol === "agente" ? `[Recepción${m.autor ? ` – ${m.autor}` : ""}]: ${m.contenido}` : m.contenido;
+    const previo = historial[historial.length - 1];
+    if (previo && previo.role === role && typeof previo.content === "string") previo.content += `\n\n${content}`;
+    else historial.push({ role, content });
+  }
   // La API exige que el primer mensaje sea del usuario.
   while (historial.length > 0 && historial[0]?.role !== "user") historial.shift();
   return historial;
@@ -94,7 +100,8 @@ export async function resumirSiHaceFalta(
   if (pendientes.length <= UMBRAL_RESUMEN) return;
 
   const viejos = pendientes.slice(0, pendientes.length - MENSAJES_RECIENTES);
-  const transcripcion = viejos.map((m) => `${m.rol === "assistant" ? "Asistente" : "Cliente"}: ${m.contenido}`).join("\n");
+  const etiquetas: Record<string, string> = { user: "Cliente", assistant: "Asistente", agente: "Recepción", sistema: "Aviso automático" };
+  const transcripcion = viejos.map((m) => `${etiquetas[m.rol] ?? "Asistente"}: ${m.contenido}`).join("\n");
   const conversacion = await prisma.conversacion.findUniqueOrThrow({ where: { id: conversacionId } });
 
   const resumen = await resumir(conversacion.resumen, transcripcion);

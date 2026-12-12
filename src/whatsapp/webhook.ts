@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { env } from "../config/env";
 import { logger } from "../config/logger";
-import { MENSAJE_SIN_ADJUNTOS, MENSAJE_SOLO_TEXTO, procesarMensajeEntrante } from "../services/entrada";
+import { MENSAJE_SIN_ADJUNTOS, MENSAJE_SOLO_TEXTO, procesarMensajeEntrante, registrarAdjunto } from "../services/entrada";
 import { tenantPorPhoneNumberId } from "../tenants/loader";
 import { enviarTexto } from "./cliente";
 
@@ -95,7 +95,9 @@ async function procesarPayload(payload: Payload): Promise<void> {
             enviarPorWhatsapp: true,
           });
         } else if (["audio", "image", "video", "document", "sticker", "location", "contacts"].includes(mensaje.type)) {
-          await enviarTexto(tenant, mensaje.from, env.sttHabilitado ? MENSAJE_SIN_ADJUNTOS : MENSAJE_SOLO_TEXTO);
+          // Si la recepción atiende el chat, el adjunto queda en la bandeja y Vivi no contesta.
+          const paraRecepcion = await registrarAdjunto(tenant, mensaje.from, mensaje.type, mensaje.id);
+          if (!paraRecepcion) await enviarTexto(tenant, mensaje.from, env.sttHabilitado ? MENSAJE_SIN_ADJUNTOS : MENSAJE_SOLO_TEXTO);
         }
       }
     }

@@ -1,5 +1,6 @@
 import Fastify, { type FastifyBaseLogger } from "fastify";
 import { registrarAdmin } from "./admin/rutas";
+import { registrarPanel } from "./panel/rutas";
 import { env } from "./config/env";
 import { logger } from "./config/logger";
 import { prisma } from "./db/prisma";
@@ -43,6 +44,7 @@ async function main(): Promise<void> {
   app.get("/health", async () => ({ ok: true }));
   registrarWebhook(app);
   registrarAdmin(app);
+  registrarPanel(app);
   if (env.testChatHabilitado) registrarTestChat(app);
 
   const tenants = await sincronizarTenants();

@@ -117,6 +117,26 @@ curl -s -X POST http://localhost:3000/admin/reservas/12/pago -H "x-admin-token: 
 curl -s -X POST http://localhost:3000/admin/reservas/12/estado -H "x-admin-token: TU_TOKEN" -H "Content-Type: application/json" -d '{"estado":"CONFIRMADA"}'
 ```
 
+### Bandeja de recepción (handover)
+
+El número del bot vive en la API de WhatsApp, así que nadie puede usarlo desde la app. La recepción atiende desde **`/panel`** (por ejemplo `https://riovivo-bot-production.up.railway.app/panel`), con la clave de `PANEL_PASSWORD`.
+
+- **Ver:** lista de chats ordenada por actividad, con contador de no leídos, filtro "Piden ayuda" (Vivi escaló el caso con `notificar_humano`) y "Con recepción". Se actualiza sola cada pocos segundos y suena un aviso suave cuando llega algo nuevo.
+- **Tomar el chat:** al escribir en un chat (o con el botón *Tomar chat*), Vivi deja de responder ahí. Los mensajes del cliente se siguen guardando y aparecen en el panel, incluidas notas de voz transcritas y avisos de fotos o documentos.
+- **Devolver a Vivi:** botón *Devolver a Vivi*. Si nadie escribe durante `panel.pausa_horas` (4 h por defecto, en `config.json`), el chat vuelve solo a Vivi para que ningún cliente quede sin respuesta.
+- **Lo que dijo la recepción** queda en el historial con el rol `agente` y su nombre; Vivi lo recibe marcado como `[Recepción – nombre]` y continúa sin contradecirlo.
+- **Ventana de 24 h:** si el cliente no escribe hace más de 24 h, el panel bloquea el envío y lo explica (WhatsApp no deja escribir texto libre). Si Meta rechaza un mensaje, el panel muestra el motivo y el mensaje no se registra como enviado.
+- **En el celular:** una columna, botón atrás del teléfono vuelve a la lista, y se puede "Agregar a pantalla de inicio" (abre como app con el ícono de Río Vivo).
+- **Avisos al celular (notificaciones push):** la campana de arriba pide permiso y deja ese dispositivo suscrito. Se puede elegir *Todos los mensajes* o *Solo lo importante* (chats que atiende la recepción y cuando Vivi pide ayuda). Al tocar la notificación se abre ese chat. En iPhone (iOS 16.4+) solo funciona con la bandeja agregada a la pantalla de inicio; en Android funciona desde Chrome. Las claves VAPID se generan solas la primera vez y quedan en la tabla `Ajuste`: no hay que configurar nada.
+- Seguridad: la sesión es una cookie firmada (`HttpOnly`, `SameSite=Strict`, 30 días); 8 intentos fallidos bloquean la IP 15 minutos. Cambiar `PANEL_PASSWORD` cierra todas las sesiones. Los números del equipo no aparecen en la bandeja.
+
+| Endpoint (sesión del panel) | Qué hace |
+|---|---|
+| `GET /panel/api/conversaciones` | Lista con último mensaje, no leídos, control y si piden ayuda |
+| `GET /panel/api/conversaciones/:id/mensajes?despues=ID` | Historial (cliente, Vivi, recepción, avisos); lo marca como leído |
+| `POST /panel/api/conversaciones/:id/responder` | Envía por WhatsApp y toma el chat |
+| `POST /panel/api/conversaciones/:id/pausar` · `/reanudar` | Toma el chat / lo devuelve a Vivi |
+
 ### Modo equipo (dueño y recepción)
 
 Los números del equipo no hablan con la Vivi de ventas: hablan con una **asistente interna** (`prompt-equipo.md`) que consulta la agenda, busca reservas, lista pendientes y revisa bonos. Las acciones siguen siendo comandos (`CONFIRMAR`, `PAGADO`, `USADO`…), y cualquier miembro del equipo puede usarlos.
@@ -189,6 +209,7 @@ WhatsApp solo permite texto libre si el cliente escribió en las últimas 24 h. 
 | `WHATSAPP_VERIFY_TOKEN` | Lo inventas tú; debe coincidir con el del webhook (paso 5) |
 | `WHATSAPP_APP_SECRET` | Configuración de la app → Básica → **Clave secreta**. Valida que el webhook viene de Meta. Ponlo siempre en producción |
 | `OWNER_WHATSAPP` | Número que recibe los avisos, con código de país y sin `+` |
+| `PANEL_PASSWORD` | Clave de la bandeja web `/panel` (mínimo 6 caracteres) |
 | `RECEPCION_WHATSAPP` | Opcional. Número de la recepción: modo equipo y mismos comandos que el dueño |
 | `DATABASE_URL` | `file:./dev.db` en local (la ruta es relativa a `prisma/`) |
 | `ADMIN_TOKEN` | Lo inventas tú; habilita `/admin/*` |
